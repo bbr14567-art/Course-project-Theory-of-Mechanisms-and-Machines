@@ -1,0 +1,5 @@
+spam/
+*.pdf
+robots.txt.txt
+.~lock*
+__pycache__/
