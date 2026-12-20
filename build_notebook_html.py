@@ -1,19 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Генерация HTML-страниц «как ipynb» из ноутбуков.
+"""Генерация HTML-страниц «как ipynb» с пересчётом через Pyodide (WebAssembly).
 
-Каждая страница выглядит как ноутбук: кодовые ячейки подписаны «ячейка [i]»,
-внутри — нумерация строк с 0, код раскрывается/сворачивается; ниже — сохранённые
-выводы. Сверху — зелёная треугольная кнопка «Run» в стиле VSCode: по нажатию
-Pyodide исполняет calc_core.py с параметрами из формы и обновляет живой блок
-результатов (таблица + графики) без сервера.
+Страница выглядит как ноутбук: кодовые ячейки свёрнуты по умолчанию, подписаны
+«ячейка [i]», внутри — нумерация строк с 0 и подсветка синтаксиса; выводы
+(текст/таблицы/картинки) стоят после своей ячейки, картинки на всю ширину,
+таблицы с прокруткой.
+
+Сверху — зелёная треугольная кнопка ▶: по нажатию Pyodide исполняет КОД ЯЧЕЕК
+НОУТБУКА прямо в браузере (без сервера) и подставляет свежие выводы вместо
+сохранённых. Если в ноутбуке есть ячейка с вводом данных (виджеты), она на
+странице отображается рабочей формой — там же, где в ipynb.
 
 Запуск:  python build_notebook_html.py [--no-run]
-  (--no-run — не исполнять ноутбуки, а рендерить с сохранёнными выводами)
 """
 import html as html_mod
 import json
 import os
-import subprocess
 import sys
 
 import markdown
@@ -29,30 +31,118 @@ JOBS = [
     ("4 page.ipynb",           "4_page.html"),
 ]
 
+MECH_OPTIONS = [
+    "Измерительные колеса", "Редукторы турбин и турбомашин",
+    "Станки металло режущие", "Пассажирский ж.-д. подвижный состав",
+    "Товарный ж.-д. подвижный состав", "Легковые автомобили",
+    "Грузовые автомобили", "Тракторы", "Редукторы общего назначения",
+    "Зубчатые колеса прокатных станов", "Шахтные лебедки",
+    "Крановые механизмы", "Сельскохозяйственные машины",
+]
+
+# Подстановка вместо ячейки ввода виджетов: параметры приходят из формы.
+WIDGET_STUB = '''# (на странице эта ячейка заменена рабочей формой ввода)
+Z1 = int(_P["z1"]); Z2 = int(_P["z2"]); M = float(_P["m"]); N_RPM = float(_P["n"])
+ALF = float(_P["alf"]); KIND = _P["kind"]; PURPOSE = _P["purpose"]
+MECH = _P["mech"]; BETA_IN = float(_P["beta"]); P4 = float(_P["p4"])
+if P4 <= 0:
+    raise ValueError("Подача стола P4 должна быть больше 0")
+display(Markdown(
+    f"**Ввод:** z1={Z1}, z2={Z2}, m={M}, n={N_RPM} об/мин, "
+    f"угол зацепления {ALF}°; вид: {KIND.lower()}; "
+    f"назначение: {PURPOSE}; механизм: {MECH}; подача = {P4} мм/об"))
+'''
+
+PRELUDE = '''
+import sys, io, json, base64, types
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+class Markdown:
+    def __init__(self, text):
+        self.text = text
+
+_OUTS = []
+
+def display(obj):
+    if isinstance(obj, Markdown):
+        _OUTS.append({"kind": "md", "text": obj.text})
+    elif isinstance(obj, pd.Styler):
+        _OUTS.append({"kind": "html", "text": obj.to_html()})
+    elif isinstance(obj, pd.DataFrame):
+        _OUTS.append({"kind": "html", "text": obj.to_html()})
+    elif isinstance(obj, str):
+        _OUTS.append({"kind": "text", "text": obj})
+    else:
+        _OUTS.append({"kind": "text", "text": repr(obj)})
+
+_ipy = types.ModuleType("IPython")
+_ipyd = types.ModuleType("IPython.display")
+_ipyd.display = display
+_ipyd.Markdown = Markdown
+_ipy.display = _ipyd
+sys.modules["IPython"] = _ipy
+sys.modules["IPython.display"] = _ipyd
+
+def run_all(cells_json, params_json):
+    g = globals()
+    g["_P"] = json.loads(params_json)
+    results = []
+    for cell in json.loads(cells_json):
+        outs = []
+        buf = io.StringIO()
+        fig_before = set(plt.get_fignums())
+        old = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = buf, buf
+        _OUTS.clear()
+        err = None
+        try:
+            exec(cell["src"], g)
+        except Exception as e:
+            err = type(e).__name__ + ": " + str(e)
+        finally:
+            sys.stdout, sys.stderr = old
+        text = buf.getvalue()
+        if text.strip():
+            outs.append({"kind": "text", "text": text})
+        outs.extend(_OUTS)
+        for f in [f for f in plt.get_fignums() if f not in fig_before]:
+            b = io.BytesIO()
+            plt.figure(f).savefig(b, format="png", dpi=110, bbox_inches="tight")
+            outs.append({"kind": "png", "b64": base64.b64encode(b.getvalue()).decode()})
+        results.append({"idx": cell["idx"], "outs": outs, "err": err})
+        if err:
+            break
+    return json.dumps(results)
+'''
+
 CSS = """
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
          background: #f9f9f9; color: #191919; margin: 0; padding: 20px 14px; }
   .wrap { max-width: 1150px; margin: 0 auto; }
   h1 { font-size: 20px; margin: 0 0 10px; }
-  .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-      background: #fff; border: 1px solid rgba(11,11,11,.10); border-radius: 12px;
-      padding: 12px; margin: 0 0 16px; }
+  .topbar { display: flex; gap: 10px; align-items: center; background: #fff;
+      border: 1px solid rgba(11,11,11,.10); border-radius: 12px;
+      padding: 10px 14px; margin: 0 0 16px; }
   .run { background: #1a7f37; color: #fff; border: 0; border-radius: 8px;
-      width: 44px; height: 34px; font-size: 16px; cursor: pointer; }
+      width: 44px; height: 34px; font-size: 15px; cursor: pointer; }
   .run:disabled { background: #9bc7a5; cursor: wait; }
-  .field { display: flex; flex-direction: column; font-size: 11px; color: #666; }
-  .field input, .field select { font-size: 13px; padding: 4px 6px;
-      border: 1px solid #c2c2c2; border-radius: 6px; min-width: 70px; }
   #status { font-size: 12px; color: #666; }
   .cell { background: #fff; border: 1px solid rgba(11,11,11,.10);
-      border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; }
+      border-radius: 10px; padding: 8px 14px; margin: 0 0 12px; }
   .cell > summary { cursor: pointer; color: #257de0; font-size: 13px;
-      user-select: none; margin: 0 0 6px; }
+      user-select: none; }
   .codebox { display: flex; font-family: ui-monospace, Consolas, monospace;
-      font-size: 12.5px; line-height: 1.5; }
+      font-size: 12.5px; line-height: 1.5; margin-top: 6px; }
   .gutter { text-align: right; padding: 0 10px 0 2px; color: #999;
       user-select: none; white-space: pre; }
-  pre.code { margin: 0; overflow-x: auto; flex: 1; }
+  pre.code { margin: 0; overflow-x: auto; flex: 1; background: transparent; }
+  .outputs { margin-top: 8px; }
+  .outputs img { max-width: 100%; height: auto; }
+  .outputs .tblwrap, table { max-width: 100%; }
+  .tblwrap { overflow-x: auto; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
       font-size: 12.5px; overflow-x: auto; }
   pre.out.err { color: #b3261e; }
@@ -60,21 +150,49 @@ CSS = """
   table { border-collapse: collapse; font-size: 12.5px; }
   td, th { border: 1px solid #e0e0e0; padding: 3px 7px; text-align: right; }
   th { background: #f3f4f6; }
-  .tblwrap { overflow-x: auto; }
-  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
-  .live { background: #fff; border: 1px solid rgba(11,11,11,.10); border-radius: 12px;
-      padding: 14px; margin: 0 0 16px; }
-  .live h2 { font-size: 15px; margin: 0 0 8px; }
+  .form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .field { display: flex; flex-direction: column; font-size: 11px; color: #666; }
+  .field input, .field select { font-size: 13px; padding: 4px 6px;
+      border: 1px solid #c2c2c2; border-radius: 6px; min-width: 70px; }
 """
 
 JS = """
-const BLUE = "#257de0", ORANGE = "#f47230", INK2 = "#666";
-const COL_NAMES = {x1m:"x₁ₘ", x1:"x₁", eps_alpha:"εα", eps_gamma:"εγ",
-  sa1_m:"sa₁/m", lambda1:"λ₁", lambda2:"λ₂", abs_lambda_diff:"|λ₁−λ₂|",
-  theta:"ϑ", aw:"aw"};
-let py = null, coreLoaded = false;
 const $ = (id) => document.getElementById(id);
 const setStatus = (t) => { $("status").textContent = t; };
+let py = null, kernel = false;
+
+function mdToHtml(text) {
+  // лёгкий рендер: **bold**, списки, переносы
+  let h = text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+              .replace(/\\*\\*(.+?)\\*\\*/g, "<b>$1</b>");
+  h = h.split("\\n").map(line => {
+    const t = line.trim();
+    if (t.startsWith("* ") || t.startsWith("- "))
+      return "<div>• " + t.slice(2) + "</div>";
+    return "<div>" + t + "</div>";
+  }).join("");
+  return h;
+}
+
+function renderOutputs(div, res) {
+  let h = "";
+  for (const o of res.outs) {
+    if (o.kind === "png") h += `<img alt="" src="data:image/png;base64,${o.b64}">`;
+    else if (o.kind === "html") h += `<div class="tblwrap">${o.text}</div>`;
+    else if (o.kind === "md") h += `<div class="md">${mdToHtml(o.text)}</div>`;
+    else h += `<pre class="out">${o.text.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre>`;
+  }
+  if (res.err) h += `<pre class="out err">${res.err}</pre>`;
+  div.innerHTML = h || "";
+}
+
+function readForm() {
+  const g = (id, d) => { const el = $(id); return el ? el.value : d; };
+  return { z1: +g("f_z1", 14), z2: +g("f_z2", 28), m: +g("f_m", 10),
+           n: +g("f_n", 2000), alf: +g("f_alf", 20), kind: g("f_kind", "Цилиндрическая"),
+           purpose: g("f_purpose", "Скоростные"), mech: g("f_mech", "Шахтные лебедки"),
+           beta: +g("f_beta", 20), p4: +g("f_p4", 1) };
+}
 
 async function ensurePy() {
   if (py) return;
@@ -88,104 +206,27 @@ async function ensurePy() {
     });
   }
   py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/"});
-  setStatus("Загрузка numpy…");
-  await py.loadPackage("numpy");
-}
-
-function chart(div, title, series, hline) {
-  const W = 500, H = 300, M = {l: 48, r: 10, t: 30, b: 32};
-  const xs = series[0].xs;
-  let ymin = Math.min(...series.flatMap(s => s.ys));
-  let ymax = Math.max(...series.flatMap(s => s.ys));
-  if (hline != null) { ymin = Math.min(ymin, hline); ymax = Math.max(ymax, hline); }
-  const pad = (ymax - ymin) * 0.08 || 1; ymin -= pad; ymax += pad;
-  const xmin = xs[0], xmax = xs[xs.length - 1];
-  const X = v => M.l + (v - xmin) / (xmax - xmin) * (W - M.l - M.r);
-  const Y = v => H - M.b - (v - ymin) / (ymax - ymin) * (H - M.t - M.b);
-  let g = "";
-  for (let i = 0; i <= 4; i++) {
-    const yv = ymin + (ymax - ymin) * i / 4;
-    g += `<line x1="${M.l}" y1="${Y(yv)}" x2="${W - M.r}" y2="${Y(yv)}" stroke="#e7e7e7"/>` +
-         `<text x="${M.l - 6}" y="${Y(yv) + 4}" font-size="10" fill="${INK2}" text-anchor="end">${yv.toPrecision(3)}</text>`;
-  }
-  for (let i = 0; i <= 4; i++) {
-    const xv = xmin + (xmax - xmin) * i / 4;
-    g += `<text x="${X(xv)}" y="${H - M.b + 16}" font-size="10" fill="${INK2}" text-anchor="middle">${xv.toFixed(2)}</text>`;
-  }
-  if (hline != null)
-    g += `<line x1="${M.l}" y1="${Y(hline)}" x2="${W - M.r}" y2="${Y(hline)}" stroke="#c2c2c2" stroke-dasharray="5 4"/>`;
-  for (const s of series) {
-    const pts = s.xs.map((x, i) => `${X(x).toFixed(1)},${Y(s.ys[i]).toFixed(1)}`).join(" ");
-    g += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2"/>`;
-  }
-  let legend = "";
-  series.forEach((s, i) => {
-    legend += `<text x="${M.l + i * 110}" y="18" font-size="11" fill="${s.color}">${s.label}</text>`;
-  });
-  div.innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" style="width:100%">` +
-    `<text x="${M.l}" y="14" font-size="12" font-weight="bold" fill="#191919">${title}</text>` +
-    legend + g +
-    `<line x1="${M.l}" y1="${H - M.b}" x2="${W - M.r}" y2="${H - M.b}" stroke="#c2c2c2"/>` +
-    `<text x="${(M.l + W - M.r) / 2}" y="${H - 4}" font-size="10" fill="${INK2}" text-anchor="middle">x₁</text></svg>`;
-}
-
-function renderLive(res) {
-  const d = res.data, meta = res.meta, n = d.x1m.length;
-  const bestTxt = res.best == null
-      ? " <b style='color:#6d40a1'>подходящих вариантов нет</b>"
-      : ` выбран x₁ₘ = ${d.x1m[res.best].toFixed(2)} мм`;
-  $("liveMeta").innerHTML =
-      `<b>v</b> = ${meta.v.toFixed(2)} м/с; ${meta.helical ? "косозубая" : "прямозубая"}, β = ${meta.beta}°<br>` +
-      `<b>Класс точности:</b> по скорости = ${meta.class_v}, по механизму = ${meta.class_mech} ` +
-      `→ принят наименьший: <b>${meta.class_final}</b><br>` +
-      `<b>Отсев:</b> [εα(εγ)] ≥ ${meta.eps_limit}, sa₁/m ≥ ${meta.sa_allow}; ` +
-      `критерий «${meta.rule}»;${bestTxt}`;
-  let h = "<table><tr>" + res.columns.map(c => `<th>${COL_NAMES[c] || c}</th>`).join("") +
-            "<th>Отсев</th></tr>";
-  for (let i = 0; i < n; i++) {
-    const chosen = i === res.best, cut = res.reasons[i] !== "";
-    const bg = chosen ? "#d7f0d7" : (cut ? "#e6d9f5" : "");
-    h += `<tr${bg ? ` style="background:${bg}"` : ""}>` +
-      res.columns.map(c => `<td>${(+d[c][i]).toFixed(4)}</td>`).join("") +
-      `<td style="text-align:left">${res.reasons[i]}</td></tr>`;
-  }
-  $("liveTable").innerHTML = h + "</table>";
-  const x = d.x1, c = $("liveCharts"); c.innerHTML = "";
-  const mk = (title, series, hline) => {
-    const div = document.createElement("div"); c.appendChild(div);
-    chart(div, title, series, hline);
-  };
-  mk("εα, εγ от x₁", [{label: "εα", color: BLUE, xs: x, ys: d.eps_alpha},
-      {label: "εγ", color: ORANGE, xs: x, ys: d.eps_gamma}], meta.eps_limit);
-  mk("sa₁/m от x₁", [{label: "sa₁/m", color: BLUE, xs: x, ys: d.sa1_m}], meta.sa_allow);
-  mk("λ₁, λ₂ от x₁", [{label: "λ₁", color: BLUE, xs: x, ys: d.lambda1},
-      {label: "λ₂", color: ORANGE, xs: x, ys: d.lambda2}], null);
-  mk("|λ₁ − λ₂| от x₁", [{label: "|λ₁−λ₂|", color: BLUE, xs: x, ys: d.abs_lambda_diff}], null);
-  mk("ϑ от x₁", [{label: "ϑ", color: BLUE, xs: x, ys: d.theta}], null);
-  mk("aw от x₁", [{label: "aw, мм", color: BLUE, xs: x, ys: d.aw}], null);
+  setStatus("Загрузка пакетов…");
+  await py.loadPackage(NEEDED);
+  py.runPython(PRELUDE);
+  kernel = true;
 }
 
 $("go").addEventListener("click", async () => {
   const btn = $("go"); btn.disabled = true;
   try {
     await ensurePy();
-    if (!coreLoaded) {
-      setStatus("Загрузка calc_core.py…");
-      const src = await (await fetch("calc_core.py?v=" + Date.now())).text();
-      py.runPython(src);
-      coreLoaded = true;
+    setStatus("Пересчёт (исполняется код ноутбука)…");
+    py.globals.set("CELLS", CELLS);
+    py.globals.set("PARAMS_JSON", JSON.stringify(readForm()));
+    const out = py.runPython("run_all(CELLS, PARAMS_JSON)");
+    const results = JSON.parse(out);
+    for (const r of results) {
+      const div = document.querySelector(`[data-cell="${r.idx}"]`);
+      if (div) renderOutputs(div, r);
+      if (r.err) setStatus("Ошибка в ячейке " + r.idx + ": " + r.err);
     }
-    const params = {
-      z1: +$("f_z1").value, z2: +$("f_z2").value, m: +$("f_m").value,
-      n: +$("f_n").value, alf: +$("f_alf").value, kind: $("f_kind").value,
-      purpose: $("f_purpose").value, mech: $("f_mech").value,
-      beta: +$("f_beta").value, p4: +$("f_p4").value,
-    };
-    setStatus("Пересчёт…");
-    const out = py.runPython(`run_json(${JSON.stringify(JSON.stringify(params))})`);
-    renderLive(JSON.parse(out));
-    setStatus("Готово.");
+    if (!results.some(r => r.err)) setStatus("Готово.");
   } catch (e) {
     setStatus("Ошибка: " + e);
     console.error(e);
@@ -195,21 +236,13 @@ $("go").addEventListener("click", async () => {
 });
 """
 
-MECH_OPTIONS = [
-    "Измерительные колеса", "Редукторы турбин и турбомашин",
-    "Станки металло режущие", "Пассажирский ж.-д. подвижный состав",
-    "Товарный ж.-д. подвижный состав", "Легковые автомобили",
-    "Грузовые автомобили", "Тракторы", "Редукторы общего назначения",
-    "Зубчатые колеса прокатных станов", "Шахтные лебедки",
-    "Крановые механизмы", "Сельскохозяйственные машины",
-]
-
 
 def code_block(source):
     lines = source.splitlines()
     gutter = "\n".join(str(i) for i in range(len(lines)))
     return (f'<div class="codebox"><div class="gutter">{gutter}</div>'
-            f'<pre class="code">{html_mod.escape(source)}</pre></div>')
+            f'<pre class="code"><code class="language-python">'
+            f'{html_mod.escape(source)}</code></pre></div>')
 
 
 def output_html(o):
@@ -221,61 +254,87 @@ def output_html(o):
         return f'<pre class="out err">{html_mod.escape(txt)}</pre>'
     data = o.get("data", {})
     if "text/html" in data:
-        return "".join(data["text/html"])
+        return f'<div class="tblwrap">{"".join(data["text/html"])}</div>'
     if "image/png" in data:
         return f'<img alt="" src="data:image/png;base64,{"".join(data["image/png"])}">'
     if "text/markdown" in data:
-        return f'<div class="md">{markdown.markdown("".join(data["text/markdown"]), extensions=["nl2br"])}</div>'
+        return (f'<div class="md">'
+                f'{markdown.markdown("".join(data["text/markdown"]), extensions=["nl2br"])}</div>')
     if "text/plain" in data:
         txt = "".join(data["text/plain"])
-        if txt.startswith("VBox("):          # статичный repr виджетов — не показываем
+        if txt.startswith("VBox("):
             return ""
         return f'<pre class="out">{html_mod.escape(txt)}</pre>'
     return ""
 
 
-def render_nb(nb, title):
-    parts = [f"<!doctype html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
-             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-             f"<title>{html_mod.escape(title)}</title>\n<style>{CSS}</style>\n</head>\n<body>\n"
-             "<div class=\"wrap\">\n"]
-    mech_opts = "\n".join(
+def widget_form():
+    mech = "\n".join(
         f'<option{" selected" if o == "Шахтные лебедки" else ""}>{o}</option>'
         for o in MECH_OPTIONS)
-    parts.append(f"""
-<h1>{html_mod.escape(title)}</h1>
-<div class="topbar">
-  <button id="go" class="run" title="Пересчитать (Pyodide)">▶</button>
+    return f"""<div class="form">
   <label class="field">z1<input id="f_z1" type="number" value="14" style="width:60px"></label>
   <label class="field">z2<input id="f_z2" type="number" value="28" style="width:60px"></label>
   <label class="field">m<input id="f_m" type="number" step="0.1" value="10" style="width:65px"></label>
   <label class="field">n<input id="f_n" type="number" value="2000" style="width:80px"></label>
-  <label class="field">угол<input id="f_alf" type="number" value="20" style="width:60px"></label>
-  <label class="field">вид<select id="f_kind"><option>Цилиндрическая</option><option>Коническая</option></select></label>
-  <label class="field">назначение<select id="f_purpose"><option>Силовые</option><option selected>Скоростные</option><option>Отсчётные</option></select></label>
-  <label class="field">механизм<select id="f_mech">{mech_opts}</select></label>
+  <label class="field">угол зацепления<input id="f_alf" type="number" value="20" style="width:60px"></label>
+  <label class="field">вид передачи<select id="f_kind"><option>Цилиндрическая</option><option>Коническая</option></select></label>
+  <label class="field">назначение зубчатой передачи<select id="f_purpose"><option>Силовые</option><option selected>Скоростные</option><option>Отсчётные</option></select></label>
+  <label class="field">назначение механизма<select id="f_mech">{mech}</select></label>
   <label class="field">beta<input id="f_beta" type="number" value="20" style="width:60px"></label>
-  <label class="field">подача<input id="f_p4" type="number" step="0.5" value="1" style="width:65px"></label>
-  <span id="status"></span>
-</div>
-<div class="live" id="live">
-  <h2>Живой результат (кнопка ▶ пересчитывает здесь)</h2>
-  <div id="liveMeta" style="font-size:13px; margin:0 0 8px">Нажмите ▶ — расчёт выполнится в браузере.</div>
-  <div class="tblwrap" id="liveTable"></div>
-  <div class="charts" id="liveCharts"></div>
+  <label class="field">подача стола<input id="f_p4" type="number" step="0.5" value="1" style="width:65px"></label>
+</div>"""
+
+
+def is_widget_cell(src):
+    return "if WIDGETS:" in src
+
+
+def render_nb(nb, title, needed_pkgs):
+    cells_prog = []
+    parts = [f"<!doctype html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
+             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+             f"<title>{html_mod.escape(title)}</title>\n"
+             "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/"
+             "highlight.js@11.9.0/styles/github.min.css\">\n"
+             f"<style>{CSS}</style>\n</head>\n<body>\n<div class=\"wrap\">\n"]
+    parts.append(f"""
+<h1>{html_mod.escape(title)}</h1>
+<div class="topbar">
+  <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
+  <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
 </div>
 """)
     for i, cell in enumerate(nb["cells"]):
         if cell["cell_type"] == "markdown":
             txt = "".join(cell["source"])
             parts.append(f'<div class="cell md">{markdown.markdown(txt, extensions=["nl2br"])}</div>')
+            continue
+        src = "".join(cell["source"])
+        if is_widget_cell(src):
+            cells_prog.append({"idx": i, "src": WIDGET_STUB})
+            parts.append(
+                f'<details class="cell"><summary>ячейка [{i}] — ввод данных</summary>'
+                + code_block(src) + "</details>"
+                + f'<div class="outputs" data-cell="{i}">{widget_form()}</div>')
         else:
-            src = "".join(cell["source"])
+            cells_prog.append({"idx": i, "src": src})
             outs = "".join(output_html(o) for o in cell.get("outputs", []))
             parts.append(
-                f'<details class="cell" open><summary>ячейка [{i}]</summary>'
-                + code_block(src) + outs + "</details>")
-    parts.append(f"<script>{JS}</script>\n</div>\n</body>\n</html>")
+                f'<details class="cell"><summary>ячейка [{i}]</summary>'
+                + code_block(src) + "</details>"
+                + f'<div class="outputs" data-cell="{i}">{outs}</div>')
+    parts.append(f"""
+<script>
+const NEEDED = {json.dumps(needed_pkgs)};
+const CELLS = {json.dumps(json.dumps(cells_prog))};
+const PRELUDE = {json.dumps(PRELUDE)};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
+<script>hljs.highlightAll();</script>
+<script>{JS}</script>
+</div></body></html>""")
     return "".join(parts)
 
 
@@ -291,8 +350,11 @@ def main():
                 print("executed:", src)
             except Exception as e:
                 print("exec failed (рендерю с сохранёнными выводами):", src, type(e).__name__)
-        title = src[:-len(".ipynb")]
-        html = render_nb(nb, title)
+        all_src = "\n".join("".join(c["source"]) for c in nb["cells"])
+        needed = ["numpy", "pandas", "matplotlib"]
+        if "import sympy" in all_src:
+            needed.append("sympy")
+        html = render_nb(nb, src[:-len(".ipynb")], needed)
         out_html = os.path.join(BASE, out)
         with open(out_html, "w", encoding="utf-8") as f:
             f.write(html)
