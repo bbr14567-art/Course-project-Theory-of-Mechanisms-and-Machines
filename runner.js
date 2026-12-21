@@ -109,7 +109,7 @@ self.onmessage = async (ev) => {
     }
     if (msg.cmd === "run") {
       const cells = JSON.parse(msg.cells);
-      py.globals.set("PARAMS_JSON", msg.params);
+      py.globals.set("_PARAMS_JSON", msg.params);
       py.runPython(
         "import json as _j; _PARAMS = _j.loads(_PARAMS_JSON)");
       for (let i = 0; i < cells.length; i++) {

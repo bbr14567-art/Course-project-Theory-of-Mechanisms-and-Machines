@@ -479,9 +479,8 @@ def render_nb(nb, title, needed_pkgs):
 const NEEDED = {json.dumps(needed_pkgs)};
 const CELLS = {json.dumps(json.dumps(cells_prog))};
 </script>
-<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
-<script>hljs.highlightAll();</script>
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+<script>if (window.hljs) hljs.highlightAll();</script>
 <script>{JS}</script>
 </div></body></html>""")
     return "".join(parts)
