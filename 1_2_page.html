@@ -29,6 +29,8 @@
   pre.code { margin: 0; overflow-x: auto; flex: 1; background: transparent; }
   .outputs { margin-top: 8px; }
   .outputs img { max-width: 100%; height: auto; }
+  .rowsctl { display: flex; align-items: center; gap: 6px; font-size: 12px;
+      color: #666; }
   .tblwrap { overflow: auto; max-height: 70vh; }
   .tblwrap thead th { position: sticky; top: 0; background: #f3f4f6; z-index: 1; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
@@ -67,14 +69,9 @@
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   
-  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#666"
-    title="Сколько строк таблиц показывать; пусто или 0 — все строки">
-    строк
-    <input id="rowsN" type="number" min="0" max="500" placeholder="все"
-      style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;border-radius:6px">
-  </label>
+  
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
-  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 11:02 UTC</span>
+  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 11:07 UTC</span>
 </div>
 <details class="cell"><summary>ячейка [0]</summary><div class="codebox"><div class="gutter">0
 1
@@ -2981,7 +2978,7 @@ except OSError:
 display(HTML(&#x27;&lt;a download=&quot;result.xlsx&quot; href=&quot;data:application/vnd.openxmlformats-&#x27;
              &#x27;officedocument.spreadsheetml.sheet;base64,&#x27;
              + base64.b64encode(_xlsx).decode()
-             + &#x27;&quot;&gt;&amp;#11015; Скачать result.xlsx&lt;/a&gt;&#x27;))</code></pre></div></details><div class="outputs" data-cell="53"><div class="tblwrap"><div>
+             + &#x27;&quot;&gt;&amp;#11015; Скачать result.xlsx&lt;/a&gt;&#x27;))</code></pre></div></details><div style="margin:6px 0"><label class="rowsctl" title="Сколько строк таблиц показывать; пусто или 0 — все строки">строк<input id="rowsN" type="number" min="0" max="500" placeholder="все" style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;border-radius:6px"></label></div><div class="outputs" data-cell="53"><div class="tblwrap"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
         vertical-align: middle;

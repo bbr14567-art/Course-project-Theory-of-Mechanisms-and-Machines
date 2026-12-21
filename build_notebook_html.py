@@ -270,6 +270,8 @@ CSS = """
   pre.code { margin: 0; overflow-x: auto; flex: 1; background: transparent; }
   .outputs { margin-top: 8px; }
   .outputs img { max-width: 100%; height: auto; }
+  .rowsctl { display: flex; align-items: center; gap: 6px; font-size: 12px;
+      color: #666; }
   .tblwrap { overflow: auto; max-height: 70vh; }
   .tblwrap thead th { position: sticky; top: 0; background: #f3f4f6; z-index: 1; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
@@ -682,6 +684,22 @@ def render_nb(nb, title, needed_pkgs):
 </div>
 """)
     build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    rows_ctl = ('<label class="rowsctl" '
+                'title="Сколько строк таблиц показывать; пусто или 0 — все строки">'
+                'строк<input id="rowsN" type="number" min="0" max="500" placeholder="все" '
+                'style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;'
+                'border-radius:6px"></label>')
+    first_table = None
+    for i, c in enumerate(nb["cells"]):
+        if c["cell_type"] != "code":
+            continue
+        for o in c.get("outputs", []):
+            html_out = "".join(o.get("data", {}).get("text/html", []))
+            if "<table" in html_out:
+                first_table = i
+                break
+        if first_table is not None:
+            break
     ENABLE_3D = False  # True — вернуть 3D-визуализацию и кнопку «3D»
     has_3d = ENABLE_3D and any(
         "# BUILD3D" in "".join(c["source"]) for c in nb["cells"])
@@ -696,12 +714,7 @@ def render_nb(nb, title, needed_pkgs):
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   {btn3d}
-  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#666"
-    title="Сколько строк таблиц показывать; пусто или 0 — все строки">
-    строк
-    <input id="rowsN" type="number" min="0" max="500" placeholder="все"
-      style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;border-radius:6px">
-  </label>
+  {"" if first_table is not None else rows_ctl}
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
   <span style="margin-left:auto;font-size:11px;color:#999">build {build_ts}</span>
 </div>
@@ -728,9 +741,12 @@ def render_nb(nb, title, needed_pkgs):
         else:
             cells_prog.append({"idx": i, "src": src})
             outs = "".join(output_html(o) for o in cell.get("outputs", []))
+            pre = (f'<div style="margin:6px 0">{rows_ctl}</div>'
+                   if i == first_table else "")
             parts.append(
                 f'<details class="cell"><summary>ячейка [{i}]</summary>'
                 + code_block(src) + "</details>"
+                + pre
                 + f'<div class="outputs" data-cell="{i}">{outs}</div>')
     parts.append(f"""
 <script>
