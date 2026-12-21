@@ -377,6 +377,10 @@ function ensurePy() {
   return pyPromise;
 }
 
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
 ensurePy().catch((e) => { pyPromise = null; showLoaderError(e); });
 
 $("go").addEventListener("click", async () => {
