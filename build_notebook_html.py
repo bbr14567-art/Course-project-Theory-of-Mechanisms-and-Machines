@@ -345,10 +345,10 @@ function renderOutputs(div, res) {
 function applyRows() {
   const el = document.getElementById("rowsN");
   if (!el) return;
-  const n = parseInt(el.value, 10) || 20;
+  const n = parseInt(el.value, 10);
   document.querySelectorAll(".outputs table").forEach((tb) => {
     tb.querySelectorAll("tbody tr").forEach((tr, i) => {
-      tr.style.display = i < n ? "" : "none";
+      tr.style.display = (!n || n <= 0 || i < n) ? "" : "none";
     });
   });
 }
@@ -696,9 +696,10 @@ def render_nb(nb, title, needed_pkgs):
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   {btn3d}
-  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#666">
+  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#666"
+    title="Сколько строк таблиц показывать; пусто или 0 — все строки">
     строк
-    <input id="rowsN" type="number" min="1" max="500" value="20"
+    <input id="rowsN" type="number" min="0" max="500" placeholder="все"
       style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;border-radius:6px">
   </label>
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
