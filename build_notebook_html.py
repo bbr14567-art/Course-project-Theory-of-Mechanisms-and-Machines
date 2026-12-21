@@ -338,6 +338,19 @@ function renderOutputs(div, res) {
   }
   if (res.err) h += `<pre class="out err">${res.err}</pre>`;
   div.innerHTML = h || "";
+  applyRows();
+}
+
+// Количество отображаемых строк таблиц — меняется мгновенно, без перезапуска.
+function applyRows() {
+  const el = document.getElementById("rowsN");
+  if (!el) return;
+  const n = parseInt(el.value, 10) || 20;
+  document.querySelectorAll(".outputs table").forEach((tb) => {
+    tb.querySelectorAll("tbody tr").forEach((tr, i) => {
+      tr.style.display = i < n ? "" : "none";
+    });
+  });
 }
 
 function readForm() {
@@ -393,6 +406,10 @@ worker.onerror = (e) => {
   setStatus("Ошибка воркера: " + e.message);
   if (!started) showLoaderError(e.message);
 };
+
+const rowsEl = document.getElementById("rowsN");
+if (rowsEl) rowsEl.addEventListener("input", applyRows);
+applyRows();
 
 worker.postMessage({ cmd: "init", needed: NEEDED });
 
@@ -679,6 +696,11 @@ def render_nb(nb, title, needed_pkgs):
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   {btn3d}
+  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#666">
+    строк
+    <input id="rowsN" type="number" min="1" max="500" value="20"
+      style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;border-radius:6px">
+  </label>
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
   <span style="margin-left:auto;font-size:11px;color:#999">build {build_ts}</span>
 </div>
