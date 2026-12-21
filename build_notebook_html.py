@@ -376,10 +376,13 @@ worker.onmessage = (ev) => {
   } else if (m.t === "result") {
     const res = JSON.parse(m.data);
     const div = document.querySelector(`[data-cell="${res.idx}"]`);
-    if (div) renderOutputs(div, res);
+    // форму ввода данных не перезаписываем результатами ячейки
+    if (div && !div.hasAttribute("data-form")) renderOutputs(div, res);
+    if (window.addRadios) window.addRadios();
     if (res.err) setStatus(`Ошибка в ячейке ${res.idx}: ${res.err}`);
   } else if (m.t === "done") {
     setStatus("Готово.");
+    if (window.addRadios) window.addRadios();
   } else if (m.t === "error") {
     setStatus("Ошибка: " + m.text);
     if (!started) showLoaderError(m.text);
@@ -398,6 +401,218 @@ $("go").addEventListener("click", () => {
     cmd: "run", cells: CELLS, params: JSON.stringify(readForm())});
 });
 
+"""
+
+THREE_JS = """
+// ---------- 3D-прототип планетарного редуктора (three.js) ----------
+function addRadios() {
+  if (typeof THREE === "undefined") return;
+  document.querySelectorAll(".outputs table").forEach((tb) => {
+    if (tb.dataset.radios) return;
+    tb.dataset.radios = "1";
+    const head = tb.querySelector("thead tr");
+    if (head) {
+      const th = document.createElement("th");
+      th.textContent = "3D";
+      head.appendChild(th);
+    }
+    tb.querySelectorAll("tbody tr").forEach((tr) => {
+      const td = document.createElement("td");
+      const inp = document.createElement("input");
+      inp.type = "radio";
+      inp.name = "variant3d";
+      td.appendChild(inp);
+      tr.appendChild(td);
+    });
+  });
+}
+addRadios();
+
+const go3dBtn = document.getElementById("go3d");
+if (go3dBtn) {
+  const cvWrap = document.getElementById("cv3d");
+  const massDiv = document.getElementById("mass3d");
+  let renderer = null, scene = null, camera = null, anim = null;
+  let suns = [], carriers = [], planets = [];
+  let speeds = null;
+
+  function gearShape(z, m, tip, root) {
+    const al = 20 * Math.PI / 180;
+    const r = m * z / 2;
+    const rb = r * Math.cos(al);
+    const inv = (a) => Math.tan(a) - a;
+    const invA = inv(al);
+    const halfT = Math.PI / (2 * z);
+    const n = 6;
+    const rlo = Math.max(rb, Math.min(tip, root));
+    const rhi = Math.max(tip, root);
+    const pts = [];
+    for (let j = 0; j < z; j++) {
+      const a0 = (2 * Math.PI * j) / z;
+      for (let i = 0; i <= n; i++) {
+        const x = rlo + ((rhi - rlo) * i) / n;
+        const ax = Math.acos(Math.min(1, rb / x));
+        const th = a0 - halfT - invA + inv(ax);
+        pts.push([x * Math.cos(th), x * Math.sin(th)]);
+      }
+      const thTip = halfT + invA - inv(Math.acos(Math.min(1, rb / rhi)));
+      for (let i = 1; i < 3; i++) {
+        const th = a0 - thTip + (2 * thTip * i) / 3;
+        pts.push([rhi * Math.cos(th), rhi * Math.sin(th)]);
+      }
+      for (let i = n; i >= 0; i--) {
+        const x = rlo + ((rhi - rlo) * i) / n;
+        const ax = Math.acos(Math.min(1, rb / x));
+        const th = a0 + halfT + invA - inv(ax);
+        pts.push([x * Math.cos(th), x * Math.sin(th)]);
+      }
+      const thRoot = halfT + invA - inv(Math.acos(Math.min(1, rb / rlo)));
+      const aNext = (2 * Math.PI * (j + 1)) / z;
+      for (let i = 1; i < 3; i++) {
+        const th = a0 + thRoot + ((aNext - thRoot) * i) / 3;
+        pts.push([rlo * Math.cos(th), rlo * Math.sin(th)]);
+      }
+    }
+    const sh = new THREE.Shape();
+    sh.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+    sh.closePath();
+    return sh;
+  }
+
+  function extrude(shape, depth, color) {
+    const g = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled: false});
+    return new THREE.Mesh(g, new THREE.MeshLambertMaterial({color}));
+  }
+
+  function selectedVariant() {
+    const inp = document.querySelector('input[name="variant3d"]:checked');
+    if (!inp) return null;
+    const tb = inp.closest("table");
+    const heads = Array.from(tb.querySelectorAll("thead th"))
+      .map((h) => h.textContent.trim());
+    const vals = Array.from(inp.closest("tr").children)
+      .map((td) => td.textContent.trim());
+    const o = {};
+    heads.forEach((h, i) => { o[h] = vals[i]; });
+    return o;
+  }
+
+  function build() {
+    const v = selectedVariant();
+    const f = readForm();
+    if (!v) {
+      massDiv.innerHTML = "<p>Отметьте галочкой вариант в таблице и нажмите 3D.</p>";
+      return;
+    }
+    const z1 = +v.z1, z2 = +v.z2, z3 = +v.z3, z4 = +v.z4;
+    const k = (v.k !== undefined && v.k !== "") ? +v.k : (+f.in_K || 3);
+    const m = f.in_m, rho = f.in_rho, b = f.in_b;
+    if (!(z1 && z2 && z3 && z4 && k && m > 0 && rho > 0 && b > 0)) return;
+
+    if (!renderer) {
+      renderer = new THREE.WebGLRenderer({antialias: true});
+      renderer.setSize(Math.min(cvWrap.clientWidth || 640, 900), 460);
+      cvWrap.appendChild(renderer.domElement);
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf9f9f9);
+      camera = new THREE.PerspectiveCamera(45, 1.5, 0.1, 5000);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const dl = new THREE.DirectionalLight(0xffffff, 0.8);
+      dl.position.set(1, 1, 2);
+      scene.add(dl);
+    }
+    scene.children.slice(2).forEach((ch) => scene.remove(ch));
+    suns = []; carriers = []; planets = [];
+
+    const gap = 2;
+    const mkRow = (zoff) => {
+      const rs = m * z1 / 2, rp2 = m * z2 / 2, rp3 = m * z3 / 2,
+            rr4 = m * z4 / 2, a = m * (z1 + z2) / 2;
+      const sun = extrude(gearShape(z1, m, rs + m, rs - 1.25 * m), b, 0xe07b39);
+      sun.position.z = zoff;
+      scene.add(sun);
+      suns.push(sun);
+      const ringSh = new THREE.Shape();
+      ringSh.absarc(0, 0, rr4 + 3 * m, 0, 2 * Math.PI, false);
+      ringSh.holes.push(gearShape(z4, m, rr4 + 1.25 * m, rr4 - m));
+      const ring = extrude(ringSh, b, 0x8899aa);
+      ring.position.z = zoff;
+      scene.add(ring);
+      const car = new THREE.Group();
+      car.position.z = zoff - gap;
+      const plate = new THREE.Mesh(
+        new THREE.CylinderGeometry(a + 1.5 * m, a + 1.5 * m, b / 2, 48),
+        new THREE.MeshLambertMaterial({color: 0x257de0, transparent: true, opacity: 0.55}));
+      plate.rotation.x = Math.PI / 2;
+      car.add(plate);
+      for (let j = 0; j < k; j++) {
+        const ang = (2 * Math.PI * j) / k;
+        const pg = new THREE.Group();
+        pg.position.set(a * Math.cos(ang), a * Math.sin(ang), 0);
+        const p2 = extrude(gearShape(z2, m, rp2 + m, rp2 - 1.25 * m), b, 0x4caf50);
+        const p3 = extrude(gearShape(z3, m, rp3 + m, rp3 - 1.25 * m), b, 0x9ccc65);
+        p3.position.z = b + gap / 2;
+        pg.add(p2);
+        pg.add(p3);
+        car.add(pg);
+        planets.push(pg);
+      }
+      scene.add(car);
+      carriers.push(car);
+    };
+    mkRow(0);
+    mkRow(b + gap);
+
+    const wc = 1 * z1 / (z1 + z4);
+    const wpRel = -(1 - wc) * z1 / z2;
+    speeds = {sun: 1, car: wc, planet: wpRel};
+    let t0 = performance.now();
+    if (anim) cancelAnimationFrame(anim);
+    const loop = () => {
+      const dt = (performance.now() - t0) / 1000;
+      t0 = performance.now();
+      suns.forEach((s) => { s.rotation.z += speeds.sun * dt; });
+      carriers.forEach((c) => { c.rotation.z += speeds.car * dt; });
+      planets.forEach((p) => { p.rotation.z += speeds.planet * dt; });
+      renderer.render(scene, camera);
+      anim = requestAnimationFrame(loop);
+    };
+    loop();
+    const R = m * z4 / 2;
+    camera.position.set(0, -2.6 * R, 2.6 * R);
+    camera.lookAt(0, 0, b);
+
+    const e9 = 1e-9;
+    const rs = m * z1 / 2, rp2 = m * z2 / 2, rp3 = m * z3 / 2;
+    const rr4 = m * z4 / 2, Ro = rr4 + 3 * m, Ri = rr4 - 1.25 * m;
+    const a = m * (z1 + z2) / 2;
+    const mSun = rho * b * Math.PI * rs * rs * e9;
+    const mP2 = rho * b * Math.PI * rp2 * rp2 * e9;
+    const mP3 = rho * b * Math.PI * rp3 * rp3 * e9;
+    const mRing = rho * b * Math.PI * (Ro * Ro - Ri * Ri) * e9;
+    const mCar = rho * b * Math.PI * a * a * e9 * 0.5;
+    const I4 = (x) => x.toFixed(4);
+    massDiv.innerHTML =
+      "<table><thead><tr><th>зацепление / звено</th><th>i</th>" +
+      "<th>масса, кг</th><th>I относительно оси солнца, кг·м²</th></tr></thead><tbody>" +
+      `<tr><td>солнце z${z1} — сателлит z${z2}</td><td>${(z2 / z1).toFixed(3)}</td>` +
+      `<td>${I4(mSun)}</td><td>${I4(0.5 * mSun * rs * rs)}</td></tr>` +
+      `<tr><td>сателлит z${z3} — кольцо z${z4}</td><td>${(z4 / z3).toFixed(3)}</td>` +
+      `<td>${I4(mP2 + mP3)}</td><td>${I4(0.5 * mP2 * rp2 * rp2 + 0.5 * mP3 * rp3 * rp3 + (mP2 + mP3) * a * a)}</td></tr>` +
+      `<tr><td>кольцо (внутреннее)</td><td>—</td><td>${I4(mRing)}</td>` +
+      `<td>${I4(0.5 * mRing * (Ro * Ro + Ri * Ri))}</td></tr>` +
+      `<tr><td>водило (оценка)</td><td>—</td><td>${I4(mCar)}</td>` +
+      `<td>${I4(0.5 * mCar * a * a)}</td></tr>` +
+      `<tr><td>общее передаточное отношение</td><td>${(1 + z2 * z4 / (z1 * z3)).toFixed(3)}</td><td colspan="2"></td></tr>` +
+      "</tbody></table>";
+  }
+
+  go3dBtn.addEventListener("click", () => {
+    document.getElementById("td3d").style.display = "block";
+    build();
+  });
+}
 """
 
 
@@ -440,6 +655,7 @@ def render_nb(nb, title, needed_pkgs):
              f"<title>{html_mod.escape(title)}</title>\n"
              "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/"
              "highlight.js@11.9.0/styles/github.min.css\">\n"
+             "<link rel=\"icon\" type=\"image/svg+xml\" href=\"favicon.svg\">\n"
              f"<style>{CSS}</style>\n</head>\n<body>\n<div class=\"wrap\">\n"]
     parts.append("""
 <div id="loader">
@@ -448,14 +664,27 @@ def render_nb(nb, title, needed_pkgs):
 </div>
 """)
     build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    has_3d = any("# BUILD3D" in "".join(c["source"]) for c in nb["cells"])
+    btn3d = ('<button id="go3d" class="run" style="background:#6d40a1" '
+             'title="Построить 3D-модель варианта, отмеченного галочкой в таблице">3D</button>'
+             ) if has_3d else ""
+    three_tag = ('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/'
+                 'build/three.min.js"></script>') if has_3d else ""
+    three_js = THREE_JS if has_3d else ""
     parts.append(f"""
 <h1>{html_mod.escape(title)}</h1>
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
+  {btn3d}
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
   <span style="margin-left:auto;font-size:11px;color:#999">build {build_ts}</span>
 </div>
 """)
+    if has_3d:
+        parts.append('<div id="td3d" style="display:none;background:#fff;'
+                     'border:1px solid rgba(11,11,11,.10);border-radius:12px;'
+                     'padding:12px;margin:0 0 16px">'
+                     '<div id="cv3d"></div><div id="mass3d"></div></div>')
     for i, cell in enumerate(nb["cells"]):
         if cell["cell_type"] == "markdown":
             txt = "".join(cell["source"])
@@ -469,7 +698,7 @@ def render_nb(nb, title, needed_pkgs):
             parts.append(
                 f'<details class="cell"><summary>ячейка [{i}] — ввод данных</summary>'
                 + code_block(src) + "</details>"
-                + f'<div class="outputs" data-cell="{i}">{form}</div>')
+                + f'<div class="outputs" data-cell="{i}" data-form="1">{form}</div>')
         else:
             cells_prog.append({"idx": i, "src": src})
             outs = "".join(output_html(o) for o in cell.get("outputs", []))
@@ -482,9 +711,10 @@ def render_nb(nb, title, needed_pkgs):
 const NEEDED = {json.dumps(needed_pkgs)};
 const CELLS = {json.dumps(json.dumps(cells_prog))};
 </script>
+{three_tag}
 <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
 <script>if (window.hljs) hljs.highlightAll();</script>
-<script>{JS}</script>
+<script>{JS}{three_js}</script>
 </div></body></html>""")
     return "".join(parts)
 
