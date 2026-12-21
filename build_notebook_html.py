@@ -664,7 +664,9 @@ def render_nb(nb, title, needed_pkgs):
 </div>
 """)
     build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    has_3d = any("# BUILD3D" in "".join(c["source"]) for c in nb["cells"])
+    ENABLE_3D = False  # True — вернуть 3D-визуализацию и кнопку «3D»
+    has_3d = ENABLE_3D and any(
+        "# BUILD3D" in "".join(c["source"]) for c in nb["cells"])
     btn3d = ('<button id="go3d" class="run" style="background:#6d40a1" '
              'title="Построить 3D-модель варианта, отмеченного галочкой в таблице">3D</button>'
              ) if has_3d else ""
