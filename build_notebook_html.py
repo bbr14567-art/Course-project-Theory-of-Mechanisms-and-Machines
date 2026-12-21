@@ -64,11 +64,17 @@ class Markdown:
     def __init__(self, text):
         self.text = text
 
+class HTML:
+    def __init__(self, data):
+        self.data = data
+
 _OUTS = []
 
 def display(obj):
     if isinstance(obj, Markdown):
         _OUTS.append({"kind": "md", "text": obj.text})
+    elif isinstance(obj, HTML):
+        _OUTS.append({"kind": "html", "text": obj.data})
     elif isinstance(obj, pd.Styler):
         _OUTS.append({"kind": "html", "text": obj.to_html()})
     elif isinstance(obj, pd.DataFrame):
@@ -302,7 +308,7 @@ def render_nb(nb, title, needed_pkgs):
 <h1>{html_mod.escape(title)}</h1>
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
-  <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
+  <span id="status">Кнопка ▶ Исполнение кода ячеек.</span>
 </div>
 """)
     for i, cell in enumerate(nb["cells"]):
