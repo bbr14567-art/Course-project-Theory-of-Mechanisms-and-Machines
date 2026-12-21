@@ -684,22 +684,24 @@ def render_nb(nb, title, needed_pkgs):
 </div>
 """)
     build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    is_planet = "planetary" in title
     rows_ctl = ('<label class="rowsctl" '
                 'title="Сколько строк таблиц показывать; пусто или 0 — все строки">'
                 'строк<input id="rowsN" type="number" min="0" max="500" placeholder="все" '
                 'style="width:64px;padding:4px 6px;border:1px solid #c2c2c2;'
-                'border-radius:6px"></label>')
+                'border-radius:6px"></label>') if is_planet else ""
     first_table = None
-    for i, c in enumerate(nb["cells"]):
-        if c["cell_type"] != "code":
-            continue
-        for o in c.get("outputs", []):
-            html_out = "".join(o.get("data", {}).get("text/html", []))
-            if "<table" in html_out:
-                first_table = i
+    if is_planet:
+        for i, c in enumerate(nb["cells"]):
+            if c["cell_type"] != "code":
+                continue
+            for o in c.get("outputs", []):
+                html_out = "".join(o.get("data", {}).get("text/html", []))
+                if "<table" in html_out:
+                    first_table = i
+                    break
+            if first_table is not None:
                 break
-        if first_table is not None:
-            break
     ENABLE_3D = False  # True — вернуть 3D-визуализацию и кнопку «3D»
     has_3d = ENABLE_3D and any(
         "# BUILD3D" in "".join(c["source"]) for c in nb["cells"])
@@ -714,7 +716,7 @@ def render_nb(nb, title, needed_pkgs):
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   {btn3d}
-  {"" if first_table is not None else rows_ctl}
+  {rows_ctl if first_table is None else ""}
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
   <span style="margin-left:auto;font-size:11px;color:#999">build {build_ts}</span>
 </div>
