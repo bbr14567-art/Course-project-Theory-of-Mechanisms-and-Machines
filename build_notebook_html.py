@@ -3,19 +3,17 @@
 
 Страница выглядит как ноутбук: кодовые ячейки свёрнуты по умолчанию, подписаны
 «ячейка [i]», внутри — нумерация строк с 0 и подсветка синтаксиса; выводы
-(текст/таблицы/картинки) стоят после своей ячейки, картинки на всю ширину,
-таблицы с прокруткой.
-
-Сверху — зелёная треугольная кнопка ▶: по нажатию Pyodide исполняет КОД ЯЧЕЕК
-НОУТБУКА прямо в браузере (без сервера) и подставляет свежие выводы вместо
-сохранённых. Если в ноутбуке есть ячейка с вводом данных (виджеты), она на
-странице отображается рабочей формой — там же, где в ipynb.
+стоят после своей ячейки. Ячейки с виджетами ipywidgets на странице
+превращаются в рабочую HTML-форму в том же месте, а при пересчёте ▶ код
+исполняется в браузере (Pyodide) с параметрами из формы.
 
 Запуск:  python build_notebook_html.py [--no-run]
 """
+import ast
 import html as html_mod
 import json
 import os
+import re
 import sys
 
 import markdown
@@ -31,27 +29,130 @@ JOBS = [
     ("4 page.ipynb",           "4_page.html"),
 ]
 
-MECH_OPTIONS = [
-    "Измерительные колеса", "Редукторы турбин и турбомашин",
-    "Станки металло режущие", "Пассажирский ж.-д. подвижный состав",
-    "Товарный ж.-д. подвижный состав", "Легковые автомобили",
-    "Грузовые автомобили", "Тракторы", "Редукторы общего назначения",
-    "Зубчатые колеса прокатных станов", "Шахтные лебедки",
-    "Крановые механизмы", "Сельскохозяйственные машины",
-]
+WIDGET_TYPES = {
+    "IntText": "int", "IntSlider": "int",
+    "FloatText": "float", "FloatSlider": "float",
+    "Text": "str", "Checkbox": "bool",
+    "Dropdown": "select", "Select": "select", "ToggleButtons": "select",
+}
 
-# Подстановка вместо ячейки ввода виджетов: параметры приходят из формы.
-WIDGET_STUB = '''# (на странице эта ячейка заменена рабочей формой ввода)
-Z1 = int(_P["z1"]); Z2 = int(_P["z2"]); M = float(_P["m"]); N_RPM = float(_P["n"])
-ALF = float(_P["alf"]); KIND = _P["kind"]; PURPOSE = _P["purpose"]
-MECH = _P["mech"]; BETA_IN = float(_P["beta"]); P4 = float(_P["p4"])
-if P4 <= 0:
-    raise ValueError("Подача стола P4 должна быть больше 0")
-display(Markdown(
-    f"**Ввод:** z1={Z1}, z2={Z2}, m={M}, n={N_RPM} об/мин, "
-    f"угол зацепления {ALF}°; вид: {KIND.lower()}; "
-    f"назначение: {PURPOSE}; механизм: {MECH}; подача = {P4} мм/об"))
-'''
+WIDGET_RE = re.compile(
+    r"(\w+)\s*=\s*W\.(" + "|".join(WIDGET_TYPES) + r")\((.*?)\)", re.S)
+
+
+def _split_args(s):
+    parts, depth, cur, quote = [], 0, "", None
+    for ch in s:
+        if quote:
+            cur += ch
+            if ch == quote:
+                quote = None
+            continue
+        if ch in "\"'":
+            quote = ch
+            cur += ch
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+            continue
+        cur += ch
+    if cur.strip():
+        parts.append(cur)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _parse_kwargs(s):
+    out = {}
+    for p in _split_args(s):
+        if "=" in p:
+            k, v = p.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def _resolve_var(src, expr):
+    for var in re.findall(r"\w+", expr):
+        m = re.search(rf"\b{var}\s*=\s*(\[.*?\]|\{{.*?\}})\n", src, re.S)
+        if not m:
+            continue
+        try:
+            val = ast.literal_eval(m.group(1))
+        except Exception:
+            continue
+        if isinstance(val, dict):
+            return list(val.keys())
+        return val
+    return None
+
+
+def _widget_defs(src):
+    defs = []
+    for m in WIDGET_RE.finditer(src):
+        name, wtype, args = m.groups()
+        kw = _parse_kwargs(args)
+        desc = ""
+        if "description" in kw:
+            try:
+                desc = ast.literal_eval(kw["description"])
+            except Exception:
+                desc = kw["description"]
+        default = None
+        if "value" in kw:
+            try:
+                default = ast.literal_eval(kw["value"])
+            except Exception:
+                default = kw["value"]
+        options = None
+        if "options" in kw:
+            try:
+                options = ast.literal_eval(kw["options"])
+            except Exception:
+                options = _resolve_var(src, kw["options"])
+        defs.append({"name": name, "type": WIDGET_TYPES[wtype],
+                     "desc": str(desc or name), "default": default,
+                     "options": options})
+    return defs
+
+
+def _transform_cell(src):
+    def _rep(m):
+        name, args = m.group(1), m.group(3)
+        return f'{name} = _MK("{name}")({args})'
+    return WIDGET_RE.sub(_rep, src)
+
+
+def _field_html(w):
+    name, wid = w["name"], f'w_{w["name"]}'
+    label = html_mod.escape(w["desc"])
+    t = w["type"]
+    if t == "bool":
+        checked = " checked" if w["default"] else ""
+        return (f'<label class="field">{label}'
+                f'<input type="checkbox" id="{wid}" data-w="{name}" '
+                f'data-wtype="bool"{checked}></label>')
+    if t == "select":
+        opts = w["options"] or []
+        nums = all(isinstance(o, (int, float)) and not isinstance(o, bool)
+                   for o in opts) if opts else False
+        wtype = "num" if nums else "str"
+        sel = "".join(
+            f'<option value="{html_mod.escape(str(o))}"'
+            f'{" selected" if str(o) == str(w["default"]) else ""}>'
+            f'{html_mod.escape(str(o))}</option>' for o in opts)
+        return (f'<label class="field">{label}'
+                f'<select id="{wid}" data-w="{name}" '
+                f'data-wtype="{wtype}">{sel}</select></label>')
+    step = '1' if t == "int" else "any"
+    val = "" if w["default"] is None else html_mod.escape(str(w["default"]))
+    return (f'<label class="field">{label}'
+            f'<input type="number" step="{step}" value="{val}" '
+            f'id="{wid}" data-w="{name}" data-wtype="{t}"></label>')
+
 
 PRELUDE = '''
 import sys, io, json, base64, types
@@ -68,6 +169,18 @@ class HTML:
     def __init__(self, data):
         self.data = data
 
+class _Widget:
+    def __init__(self, value=None):
+        self.value = value
+
+class _MK:
+    def __init__(self, name):
+        self._name = name
+    def __call__(self, *a, **k):
+        w = _Widget(_PARAMS.get(self._name, k.get("value")))
+        w.options = k.get("options", [])
+        return w
+
 _OUTS = []
 
 def display(obj):
@@ -75,26 +188,35 @@ def display(obj):
         _OUTS.append({"kind": "md", "text": obj.text})
     elif isinstance(obj, HTML):
         _OUTS.append({"kind": "html", "text": obj.data})
-    elif isinstance(obj, pd.Styler):
-        _OUTS.append({"kind": "html", "text": obj.to_html()})
-    elif isinstance(obj, pd.DataFrame):
+    elif hasattr(obj, "to_html"):
         _OUTS.append({"kind": "html", "text": obj.to_html()})
     elif isinstance(obj, str):
         _OUTS.append({"kind": "text", "text": obj})
-    else:
-        _OUTS.append({"kind": "text", "text": repr(obj)})
+
+_iw = types.ModuleType("ipywidgets")
+class _AnyWidget:
+    def __init__(self, *a, **k):
+        pass
+for _n in ("Label", "HBox", "VBox", "Checkbox", "Dropdown", "Select",
+           "IntText", "FloatText", "Text", "Slider", "IntSlider",
+           "FloatSlider", "ToggleButtons"):
+    setattr(_iw, _n, _AnyWidget)
+sys.modules["ipywidgets"] = _iw
 
 _ipy = types.ModuleType("IPython")
+_ipy.get_ipython = lambda: None
+_ipy.version_info = (8, 0, 0)
 _ipyd = types.ModuleType("IPython.display")
 _ipyd.display = display
 _ipyd.Markdown = Markdown
+_ipyd.HTML = HTML
 _ipy.display = _ipyd
 sys.modules["IPython"] = _ipy
 sys.modules["IPython.display"] = _ipyd
 
 def run_all(cells_json, params_json):
     g = globals()
-    g["_P"] = json.loads(params_json)
+    g["_PARAMS"] = json.loads(params_json)
     results = []
     for cell in json.loads(cells_json):
         outs = []
@@ -147,7 +269,6 @@ CSS = """
   pre.code { margin: 0; overflow-x: auto; flex: 1; background: transparent; }
   .outputs { margin-top: 8px; }
   .outputs img { max-width: 100%; height: auto; }
-  .outputs .tblwrap, table { max-width: 100%; }
   .tblwrap { overflow-x: auto; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
       font-size: 12.5px; overflow-x: auto; }
@@ -168,7 +289,6 @@ const setStatus = (t) => { $("status").textContent = t; };
 let py = null, kernel = false;
 
 function mdToHtml(text) {
-  // лёгкий рендер: **bold**, списки, переносы
   let h = text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
               .replace(/\\*\\*(.+?)\\*\\*/g, "<b>$1</b>");
   h = h.split("\\n").map(line => {
@@ -193,11 +313,15 @@ function renderOutputs(div, res) {
 }
 
 function readForm() {
-  const g = (id, d) => { const el = $(id); return el ? el.value : d; };
-  return { z1: +g("f_z1", 14), z2: +g("f_z2", 28), m: +g("f_m", 10),
-           n: +g("f_n", 2000), alf: +g("f_alf", 20), kind: g("f_kind", "Цилиндрическая"),
-           purpose: g("f_purpose", "Скоростные"), mech: g("f_mech", "Шахтные лебедки"),
-           beta: +g("f_beta", 20), p4: +g("f_p4", 1) };
+  const p = {};
+  document.querySelectorAll("[data-w]").forEach((el) => {
+    const name = el.dataset.w, t = el.dataset.wtype;
+    if (t === "bool") p[name] = el.checked;
+    else if (t === "int") p[name] = parseInt(el.value, 10);
+    else if (t === "float" || t === "num") p[name] = parseFloat(el.value);
+    else p[name] = el.value;
+  });
+  return p;
 }
 
 async function ensurePy() {
@@ -268,32 +392,10 @@ def output_html(o):
                 f'{markdown.markdown("".join(data["text/markdown"]), extensions=["nl2br"])}</div>')
     if "text/plain" in data:
         txt = "".join(data["text/plain"])
-        if txt.startswith("VBox("):
+        if txt.startswith("VBox(") or txt.startswith("HBox("):
             return ""
         return f'<pre class="out">{html_mod.escape(txt)}</pre>'
     return ""
-
-
-def widget_form():
-    mech = "\n".join(
-        f'<option{" selected" if o == "Шахтные лебедки" else ""}>{o}</option>'
-        for o in MECH_OPTIONS)
-    return f"""<div class="form">
-  <label class="field">z1<input id="f_z1" type="number" value="14" style="width:60px"></label>
-  <label class="field">z2<input id="f_z2" type="number" value="28" style="width:60px"></label>
-  <label class="field">m<input id="f_m" type="number" step="0.1" value="10" style="width:65px"></label>
-  <label class="field">n<input id="f_n" type="number" value="2000" style="width:80px"></label>
-  <label class="field">угол зацепления<input id="f_alf" type="number" value="20" style="width:60px"></label>
-  <label class="field">вид передачи<select id="f_kind"><option>Цилиндрическая</option><option>Коническая</option></select></label>
-  <label class="field">назначение зубчатой передачи<select id="f_purpose"><option>Силовые</option><option selected>Скоростные</option><option>Отсчётные</option></select></label>
-  <label class="field">назначение механизма<select id="f_mech">{mech}</select></label>
-  <label class="field">beta<input id="f_beta" type="number" value="20" style="width:60px"></label>
-  <label class="field">подача стола<input id="f_p4" type="number" step="0.5" value="1" style="width:65px"></label>
-</div>"""
-
-
-def is_widget_cell(src):
-    return "if WIDGETS:" in src
 
 
 def render_nb(nb, title, needed_pkgs):
@@ -308,7 +410,7 @@ def render_nb(nb, title, needed_pkgs):
 <h1>{html_mod.escape(title)}</h1>
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
-  <span id="status">Кнопка ▶ Исполнение кода ячеек.</span>
+  <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
 </div>
 """)
     for i, cell in enumerate(nb["cells"]):
@@ -317,12 +419,14 @@ def render_nb(nb, title, needed_pkgs):
             parts.append(f'<div class="cell md">{markdown.markdown(txt, extensions=["nl2br"])}</div>')
             continue
         src = "".join(cell["source"])
-        if is_widget_cell(src):
-            cells_prog.append({"idx": i, "src": WIDGET_STUB})
+        wdefs = _widget_defs(src)
+        if wdefs:
+            cells_prog.append({"idx": i, "src": _transform_cell(src)})
+            form = '<div class="form">' + "".join(_field_html(w) for w in wdefs) + "</div>"
             parts.append(
                 f'<details class="cell"><summary>ячейка [{i}] — ввод данных</summary>'
                 + code_block(src) + "</details>"
-                + f'<div class="outputs" data-cell="{i}">{widget_form()}</div>')
+                + f'<div class="outputs" data-cell="{i}">{form}</div>')
         else:
             cells_prog.append({"idx": i, "src": src})
             outs = "".join(output_html(o) for o in cell.get("outputs", []))
