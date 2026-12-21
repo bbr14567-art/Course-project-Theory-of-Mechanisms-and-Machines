@@ -1377,23 +1377,34 @@ function readForm() {
   return p;
 }
 
-async function ensurePy() {
-  if (py) return;
-  setStatus("Загрузка Python в браузер (первый раз ~30–60 с)…");
-  if (!window.loadPyodide) {
-    await new Promise((res, rej) => {
-      const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js";
-      s.onload = res; s.onerror = rej;
-      document.head.appendChild(s);
-    });
+let pyPromise = null;
+
+function ensurePy() {
+  if (!pyPromise) {
+    pyPromise = (async () => {
+      if (py) return;
+      setStatus("Загрузка Python в браузер (в фоне при открытии страницы)…");
+      if (!window.loadPyodide) {
+        await new Promise((res, rej) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js";
+          s.onload = res; s.onerror = rej;
+          document.head.appendChild(s);
+        });
+      }
+      py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/"});
+      setStatus("Загрузка пакетов…");
+      await py.loadPackage(NEEDED);
+      py.runPython(PRELUDE);
+      kernel = true;
+      setStatus("Окружение готово, можно жать ▶.");
+    })();
   }
-  py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/"});
-  setStatus("Загрузка пакетов…");
-  await py.loadPackage(NEEDED);
-  py.runPython(PRELUDE);
-  kernel = true;
+  return pyPromise;
 }
+
+ensurePy().catch((e) =>
+  setStatus("Фоновая загрузка окружения не удалась — повторю по ▶: " + e));
 
 $("go").addEventListener("click", async () => {
   const btn = $("go"); btn.disabled = true;
