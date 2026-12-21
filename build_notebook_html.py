@@ -739,6 +739,8 @@ def main():
             needed.append("sympy")
         if re.search(r"\b(import|from)\s+scipy", all_src):
             needed.append("scipy")
+        if re.search(r"\.style\b", all_src):
+            needed.append("jinja2")  # DataFrame.style требует Jinja2
         html = render_nb(nb, src[:-len(".ipynb")], needed)
         out_html = os.path.join(BASE, out)
         with open(out_html, "w", encoding="utf-8") as f:
