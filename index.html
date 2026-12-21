@@ -44,29 +44,22 @@
   // Метка «с этой главной пришли» ставится сразу, чтобы на страницах
   // расчётов не было экрана загрузки при переходе с главной.
   try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
-  (async () => {
-    try {
-      setStatus("Загрузка Python в браузер…");
-      await new Promise((res, rej) => {
-        const s = document.createElement("script");
-        s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js";
-        s.onload = res; s.onerror = rej;
-        document.head.appendChild(s);
-      });
-      const py = await loadPyodide({
-        indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/"});
-      setStatus("Загрузка пакетов…");
-      await py.loadPackage(["numpy", "pandas", "matplotlib", "sympy", "scipy"]);
-      try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
-      setStatus("Окружение готово.");
+  const worker = new Worker("runner.js");
+  worker.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.t === "status") setStatus(m.text);
+    else if (m.t === "ready") {
+      setStatus("Окружение загружено.");
       hideLoader();
-    } catch (e) {
+    } else if (m.t === "error") {
       document.getElementById("loader").innerHTML =
-        '<div class="ldbox">Не удалось загрузить окружение: ' + e +
+        '<div class="ldbox">Не удалось загрузить окружение: ' + m.text +
         '<br><button onclick="document.getElementById(&quot;loader&quot;)'
         + '.style.display=&quot;none&quot;">Закрыть</button></div>';
     }
-  })();
+  };
+  worker.postMessage({cmd: "init",
+    needed: ["numpy", "pandas", "matplotlib", "sympy", "scipy"]});
 </script>
 <div class="wrap">
   <h1>Курсовой проект по дисциплине: "Теория механизмов и машин".</h1>

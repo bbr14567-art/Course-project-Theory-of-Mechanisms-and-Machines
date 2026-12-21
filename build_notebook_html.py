@@ -329,7 +329,7 @@ function mdToHtml(text) {
 function renderOutputs(div, res) {
   let h = "";
   for (const o of res.outs) {
-    if (o.kind === "png") h += `<img alt="" src="data:image/png;base64,${o.b64}">`;
+    if (o.kind === "png") h += `<img loading="lazy" alt="" src="data:image/png;base64,${o.b64}">`;
     else if (o.kind === "html") h += `<div class="tblwrap">${o.text}</div>`;
     else if (o.kind === "md") h += `<div class="md">${mdToHtml(o.text)}</div>`;
     else h += `<pre class="out">${o.text.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre>`;
@@ -350,34 +350,6 @@ function readForm() {
   return p;
 }
 
-let pyPromise = null;
-
-function ensurePy() {
-  if (!pyPromise) {
-    pyPromise = (async () => {
-      if (py) return;
-      setStatus("Загрузка Python в браузер (в фоне при открытии страницы)…");
-      if (!window.loadPyodide) {
-        await new Promise((res, rej) => {
-          const s = document.createElement("script");
-          s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js";
-          s.onload = res; s.onerror = rej;
-          document.head.appendChild(s);
-        });
-      }
-      py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/"});
-      setStatus("Загрузка пакетов…");
-      await py.loadPackage(NEEDED);
-      py.runPython(PRELUDE);
-      kernel = true;
-      try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
-      setStatus("Исполнение ячеек");
-      hideLoader();
-    })();
-  }
-  return pyPromise;
-}
-
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
@@ -388,7 +360,42 @@ let cameFromMain = false;
 try { cameFromMain = sessionStorage.getItem("tmm_env") === "1"; } catch (e) {}
 if (cameFromMain) hideLoader();
 
-ensurePy().catch((e) => { pyPromise = null; showLoaderError(e); });
+const worker = new Worker("runner.js");
+let started = false;
+
+worker.onmessage = (ev) => {
+  const m = ev.data;
+  if (m.t === "status") setStatus(m.text);
+  else if (m.t === "ready") {
+    try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
+    setStatus("Исполнение ячеек");
+    hideLoader();
+  } else if (m.t === "cell") {
+    setStatus(`Исполнение ячеек: ${m.i + 1}/${m.n}…`);
+  } else if (m.t === "result") {
+    const res = JSON.parse(m.data);
+    const div = document.querySelector(`[data-cell="${res.idx}"]`);
+    if (div) renderOutputs(div, res);
+    if (res.err) setStatus(`Ошибка в ячейке ${res.idx}: ${res.err}`);
+  } else if (m.t === "done") {
+    setStatus("Готово.");
+  } else if (m.t === "error") {
+    setStatus("Ошибка: " + m.text);
+    if (!started) showLoaderError(m.text);
+  }
+};
+worker.onerror = (e) => {
+  setStatus("Ошибка воркера: " + e.message);
+  if (!started) showLoaderError(e.message);
+};
+
+worker.postMessage({ cmd: "init", needed: NEEDED });
+
+$("go").addEventListener("click", () => {
+  started = true;
+  worker.postMessage({
+    cmd: "run", cells: CELLS, params: JSON.stringify(readForm())});
+});
 
 $("go").addEventListener("click", async () => {
   const btn = $("go"); btn.disabled = true;
@@ -435,7 +442,8 @@ def output_html(o):
     if "text/html" in data:
         return f'<div class="tblwrap">{"".join(data["text/html"])}</div>'
     if "image/png" in data:
-        return f'<img alt="" src="data:image/png;base64,{"".join(data["image/png"])}">'
+        return (f'<img loading="lazy" alt="" '
+                f'src="data:image/png;base64,{"".join(data["image/png"])}">')
     if "text/markdown" in data:
         return (f'<div class="md">'
                 f'{markdown.markdown("".join(data["text/markdown"]), extensions=["nl2br"])}</div>')
@@ -493,7 +501,6 @@ def render_nb(nb, title, needed_pkgs):
 <script>
 const NEEDED = {json.dumps(needed_pkgs)};
 const CELLS = {json.dumps(json.dumps(cells_prog))};
-const PRELUDE = {json.dumps(PRELUDE)};
 </script>
 <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
