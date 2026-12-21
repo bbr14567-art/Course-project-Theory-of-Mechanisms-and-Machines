@@ -81,7 +81,7 @@
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
-  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 15:03 UTC</span>
+  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 15:05 UTC</span>
 </div>
 <details class="cell"><summary>ячейка [0]</summary><div class="codebox"><div class="gutter">0
 1
@@ -152761,6 +152761,7 @@ const NEEDED = ["numpy", "pandas", "matplotlib", "sympy"];
 const CELLS = "[{\"idx\": 0, \"src\": \"import numpy as np\\nimport sympy as sp\\nimport pandas as pd\\nimport matplotlib.pyplot as plt\\nfrom fractions import Fraction #\\u0424\\u0443\\u043d\\u043a\\u0446\\u0438\\u044f(\\u0447\\u0438\\u0441\\u043b\\u043e1, \\u0447\\u0438\\u0441\\u043b\\u043e2) \\u2192\\u2192 \\u0434\\u0440\\u043e\\u0431\\u044c: \\u0445\\u0440\\u0430\\u043d\\u0435\\u043d\\u0438\\u0435 \\u043f\\u0430\\u0440\\u044b [\\u0447\\u0438\\u0441\\u043b\\u0438\\u0442\\u0435\\u043b\\u044c,\\u0437\\u043d\\u0430\\u043c\\u0435\\u043d\\u0430\\u0442\\u0435\\u043b\\u044c] \\nimport ipywidgets as W\\nfrom IPython.display import display\"}, {\"idx\": 2, \"src\": \"in_K = _MK(\\\"in_K\\\")(value=3,  description=\\\"\\u041a\\u043e\\u043b-\\u0432\\u043e \\u0441\\u0430\\u0442\\u0435\\u043b\\u0438\\u0442\\u043e\\u0432\\\")\\nin_H_A = _MK(\\\"in_H_A\\\")(options=[1, 0.8],value=1, description=r\\\"$h_a$*\\\")\\nin_TOLERANCE_PERCENT = _MK(\\\"in_TOLERANCE_PERCENT\\\")(value = 5, description=\\\"\\u041e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435 U,%\\\")\\nin_m = _MK(\\\"in_m\\\")(value=3.0,   description=\\\"\\u041c\\u043e\\u0434\\u0443\\u043b\\u044c m, \\u043c\\u043c\\\")\\nin_rho = _MK(\\\"in_rho\\\")(value=7850.0, description=\\\"\\u041f\\u043b\\u043e\\u0442\\u043d\\u043e\\u0441\\u0442\\u044c, \\u043a\\u0433/\\u043c3\\\")\\nin_b = _MK(\\\"in_b\\\")(value=10.0,  description=\\\"\\u0428\\u0438\\u0440\\u0438\\u043d\\u0430 b, \\u043c\\u043c\\\")\\ndisplay(W.HBox([in_K, in_H_A, in_TOLERANCE_PERCENT, in_m, in_rho, in_b]))\"}, {\"idx\": 3, \"src\": \"I_TARGET = int(in_K.value)         #\\u0422\\u0440\\u0435\\u0431\\u0443\\u0435\\u043c\\u043e\\u0435 \\u043f\\u0435\\u0440\\u0435\\u0434\\u0430\\u0442\\u043e\\u0447\\u043d\\u043e\\u0435 \\u043e\\u0442\\u043d\\u043e\\u0448\\u0435\\u043d\\u0438\\u0435\\nK = in_K.value                    #\\u0427\\u0438\\u0441\\u043b\\u043e \\u0441\\u0430\\u0442\\u0435\\u043b\\u043b\\u0438\\u0442\\u043e\\u0432.\\nH_A = in_H_A.value                #\\u041a\\u043e\\u044d\\u0444\\u0444\\u0438\\u0446\\u0438\\u0435\\u043d\\u0442 \\u0432\\u044b\\u0441\\u043e\\u0442\\u044b \\u0433\\u043e\\u043b\\u043e\\u0432\\u043a\\u0438 \\u0437\\u0443\\u0431\\u0430 h_a*.\\n\\nTOLERANCE_PERCENT = in_TOLERANCE_PERCENT.value  #\\u0414\\u043e\\u043f\\u0443\\u0441\\u0442\\u0438\\u043c\\u043e\\u0435 \\u043e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435 \\u043f\\u0435\\u0440\\u0435\\u0434\\u0430\\u0442\\u043e\\u0447\\u043d\\u043e\\u0433\\u043e \\u043e\\u0442\\u043d\\u043e\\u0448\\u0435\\u043d\\u0438\\u044f.\\n\\nZ_MIN_EXTERNAL = 18   #\\u041c\\u0438\\u043d\\u0438\\u043c\\u0443\\u043c \\u0434\\u043b\\u044f \\u043a\\u043e\\u043b\\u0451\\u0441 \\u0441 \\u0432\\u043d\\u0435\\u0448\\u043d\\u0438\\u043c\\u0438 \\u0437\\u0443\\u0431\\u044c\\u044f\\u043c\\u0438.\\n\\nif H_A == 1:\\n    Z_MIN_INTERNAL = 86 \\nelse: Z_MIN_INTERNAL = 58   #\\u041c\\u0438\\u043d\\u0438\\u043c\\u0443\\u043c \\u0434\\u043b\\u044f \\u0432\\u043d\\u0443\\u0442\\u0440\\u0435\\u043d\\u043d\\u0435\\u0433\\u043e \\u043a\\u043e\\u043b\\u0435\\u0441\\u0430 \\u043f\\u0440\\u0438 h_a* = 1.\\n\\n#\\u0413\\u0440\\u0430\\u043d\\u0438\\u0446\\u044b \\u043f\\u0435\\u0440\\u0435\\u0431\\u043e\\u0440\\u0430.\\nZ_MAX_EXTERNAL = 120\\nZ_MAX_INTERNAL = 200\"}, {\"idx\": 5, \"src\": \"in_SORT_1 = _MK(\\\"in_SORT_1\\\")(options=[\\\"z1\\\",\\\"z2\\\",\\\"z3\\\",\\\"z4\\\",\\\"u\\\",\\\"\\u043e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435, %\\\",\\\"delta z\\\",\\\"\\u041f\\\",\\\"\\u0413\\\",\\\"\\u2211\\\"], value=\\\"delta z\\\",description=\\\"I \\u043f\\u0440\\u0438\\u043e\\u0440\\u0438\\u0442\\u0435\\u0442 \\u0441\\u043e\\u0440\\u0442\\u0438\\u0440\\u043e\\u0432\\u043a\\u0438\\\")\\nin_SORT_2 = _MK(\\\"in_SORT_2\\\")(options=[\\\"z1\\\",\\\"z2\\\",\\\"z3\\\",\\\"z4\\\",\\\"u\\\",\\\"\\u043e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435, %\\\",\\\"delta z\\\",\\\"\\u041f\\\",\\\"\\u0413\\\",\\\"\\u2211\\\"], value= \\\"delta z\\\",description=\\\"II \\u043f\\u0440\\u0438\\u043e\\u0440\\u0438\\u0442\\u0435\\u0442 \\u0441\\u043e\\u0440\\u0442\\u0438\\u0440\\u043e\\u0432\\u043a\\u0438\\\")\\nin_SORT_3 = _MK(\\\"in_SORT_3\\\")(options=[\\\"z1\\\",\\\"z2\\\",\\\"z3\\\",\\\"z4\\\",\\\"u\\\",\\\"\\u043e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435, %\\\",\\\"delta z\\\",\\\"\\u041f\\\",\\\"\\u0413\\\",\\\"\\u2211\\\"], value=\\\"delta z\\\",description=\\\"III \\u043f\\u0440\\u0438\\u043e\\u0440\\u0438\\u0442\\u0435\\u0442 \\u0441\\u043e\\u0440\\u0442\\u0438\\u0440\\u043e\\u0432\\u043a\\u0438\\\")\\nin_SORT_4 = _MK(\\\"in_SORT_4\\\")(options=[\\\"z1\\\",\\\"z2\\\",\\\"z3\\\",\\\"z4\\\",\\\"u\\\",\\\"\\u043e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435, %\\\",\\\"delta z\\\",\\\"\\u041f\\\",\\\"\\u0413\\\",\\\"\\u2211\\\"], value=\\\"delta z\\\",description=\\\"IV \\u043f\\u0440\\u0438\\u043e\\u0440\\u0438\\u0442\\u0435\\u0442 \\u0441\\u043e\\u0440\\u0442\\u0438\\u0440\\u043e\\u0432\\u043a\\u0438\\\")\\ndisplay(W.HBox([in_SORT_1,in_SORT_2,in_SORT_3,in_SORT_4]))\"}, {\"idx\": 6, \"src\": \"SORT_1 = in_SORT_1.value\\nSORT_2 = in_SORT_2.value\\nSORT_3 = in_SORT_3.value\\nSORT_4 = in_SORT_4.value\"}, {\"idx\": 7, \"src\": \"z1s, z2s, z3s, z4s, ks, has = sp.symbols(\\\"z1 z2 z3 z4 k h_a\\\", positive=True)\\n\\n#\\u041f\\u0435\\u0440\\u0435\\u0434\\u0430\\u0442\\u043e\\u0447\\u043d\\u043e\\u0435 \\u043e\\u0442\\u043d\\u043e\\u0448\\u0435\\u043d\\u0438\\u0435 \\u0441\\u043c\\u0435\\u0448\\u0430\\u043d\\u043d\\u043e\\u0439 \\u0441\\u0445\\u0435\\u043c\\u044b.\\nu_expression = 1 + z2s * z4s / (z1s * z3s)\\n\\n#\\u0423\\u0441\\u043b\\u043e\\u0432\\u0438\\u0435 \\u0441\\u043e\\u043e\\u0441\\u043d\\u043e\\u0441\\u0442\\u0438.\\ncoaxial_expression = sp.Eq(\\n    z1s + z2s,\\n    z4s - z3s\\n)\\n\\n#\\u0423\\u0441\\u043b\\u043e\\u0432\\u0438\\u0435 \\u0441\\u043e\\u0441\\u0435\\u0434\\u0441\\u0442\\u0432\\u0430 \\u0441\\u0430\\u0442\\u0435\\u043b\\u043b\\u0438\\u0442\\u043e\\u0432.\\nneighborhood_expression = sp.StrictGreaterThan(\\n    sp.sin(sp.pi / ks),\\n    (sp.Max(z2s, z3s) + 2 * has) / (z1s + z2s)\\n)\\n\\n# \\u041c\\u0430\\u0441\\u0441\\u043e\\u0433\\u0430\\u0431\\u0430\\u0440\\u0438\\u0442\\u043d\\u044b\\u0435 \\u043f\\u043e\\u043a\\u0430\\u0437\\u0430\\u0442\\u0435\\u043b\\u0438.\\nGamma_I_expression = z1s + 2 * z2s\\nGamma_II_expression = z4s\\nSigma_expression = z1s + ks * (z2s + z3s) + z4s\\n\\n\\n#display(u_expression, coaxial_expression, neighborhood_expression, Sigma_expression)\\n\\n\\n\\n\\nsin_limit = float(\\n    sp.sin(sp.pi / K).evalf()\\n)\\n\\n\\ndef check_assembly(z1, z2, z3, z4):\\n    \\\"\\\"\\\"\\n    \\u041f\\u0440\\u043e\\u0432\\u0435\\u0440\\u043a\\u0430 \\u0443\\u0441\\u043b\\u043e\\u0432\\u0438\\u044f \\u0441\\u0431\\u043e\\u0440\\u043a\\u0438:\\n\\n        z1 * u / K * (1 + K * Pi) = C,\\n\\n    \\u0433\\u0434\\u0435 C \\u2014 \\u0446\\u0435\\u043b\\u043e\\u0435 \\u0447\\u0438\\u0441\\u043b\\u043e.\\n\\n    \\u0412\\u043e\\u0437\\u0432\\u0440\\u0430\\u0449\\u0430\\u0435\\u0442:\\n        Pi \\u2014 \\u043c\\u0438\\u043d\\u0438\\u043c\\u0430\\u043b\\u044c\\u043d\\u043e\\u0435 \\u0447\\u0438\\u0441\\u043b\\u043e \\u0434\\u043e\\u043f\\u043e\\u043b\\u043d\\u0438\\u0442\\u0435\\u043b\\u044c\\u043d\\u044b\\u0445 \\u043e\\u0431\\u043e\\u0440\\u043e\\u0442\\u043e\\u0432 \\u0432\\u043e\\u0434\\u0438\\u043b\\u0430;\\n        C  \\u2014 \\u0446\\u0435\\u043b\\u043e\\u0435 \\u0447\\u0438\\u0441\\u043b\\u043e \\u0438\\u0437 \\u0443\\u0441\\u043b\\u043e\\u0432\\u0438\\u044f \\u0441\\u0431\\u043e\\u0440\\u043a\\u0438.\\n\\n    \\u0415\\u0441\\u043b\\u0438 \\u0441\\u0431\\u043e\\u0440\\u043a\\u0430 \\u043d\\u0435\\u0432\\u043e\\u0437\\u043c\\u043e\\u0436\\u043d\\u0430, \\u0432\\u043e\\u0437\\u0432\\u0440\\u0430\\u0449\\u0430\\u0435\\u0442 None.\\n    \\\"\\\"\\\"\\n\\n    # \\u0422\\u043e\\u0447\\u043d\\u043e\\u0435 \\u0437\\u043d\\u0430\\u0447\\u0435\\u043d\\u0438\\u0435 u = 1 + z2*z4/(z1*z3)\\n    u = Fraction(\\n        z1 * z3 + z2 * z4,\\n        z1 * z3\\n    )\\n\\n    a = z1 * Fraction(u, K)\\n\\n    for Pi in range(a.denominator):\\n\\n        C = a * (1 + K * Pi)\\n\\n        if C.denominator == 1:\\n            return Pi, int(C)\\n\\n    return None\\n\\n\\n#4. \\u041f\\u0435\\u0440\\u0435\\u0431\\u043e\\u0440 \\u0432\\u0430\\u0440\\u0438\\u0430\\u043d\\u0442\\u043e\\u0432\\n\\n\\nvariants = []\\n\\nfor z1 in range(Z_MIN_EXTERNAL, Z_MAX_EXTERNAL + 1):\\n\\n    for z2 in range(Z_MIN_EXTERNAL, Z_MAX_EXTERNAL + 1):\\n\\n        for z3 in range(Z_MIN_EXTERNAL, Z_MAX_EXTERNAL + 1):\\n\\n            #\\u0421\\u043e\\u043e\\u0441\\u043d\\u043e\\u0441\\u0442\\u044c \\u0432\\u0441\\u0442\\u0440\\u043e\\u0435\\u043d\\u0430 \\u043d\\u0435\\u043f\\u043e\\u0441\\u0440\\u0435\\u0434\\u0441\\u0442\\u0432\\u0435\\u043d\\u043d\\u043e \\u0432 \\u043f\\u0435\\u0440\\u0435\\u0431\\u043e\\u0440.\\n            \\n\\n            z4 = z1 + z2 + z3\\n\\n            if not (Z_MIN_INTERNAL <= z4 <= Z_MAX_INTERNAL):\\n                continue\\n\\n            #\\u041f\\u0440\\u043e\\u0432\\u0435\\u0440\\u043a\\u0430 \\u0432\\u043d\\u0443\\u0442\\u0440\\u0435\\u043d\\u043d\\u0435\\u0433\\u043e \\u0437\\u0430\\u0446\\u0435\\u043f\\u043b\\u0435\\u043d\\u0438\\u044f.\\n            if z4 - z3 < 8:\\n                continue\\n\\n\\n            #\\u041f\\u0435\\u0440\\u0435\\u0434\\u0430\\u0442\\u043e\\u0447\\u043d\\u043e\\u0435 \\u043e\\u0442\\u043d\\u043e\\u0448\\u0435\\u043d\\u0438\\u0435.\\n \\n\\n            # u = u_num / u_den\\n            u_num = z1 * z3 + z2 * z4\\n            u_den = z1 * z3\\n\\n\\n            left_side = (\\n                100 * abs(u_num - I_TARGET * u_den)\\n            )\\n\\n            right_side = (\\n                TOLERANCE_PERCENT * I_TARGET * u_den\\n            )\\n\\n            if left_side > right_side:\\n                continue\\n\\n        \\n            #\\u0423\\u0441\\u043b\\u043e\\u0432\\u0438\\u0435 \\u0441\\u043e\\u0441\\u0435\\u0434\\u0441\\u0442\\u0432\\u0430 \\u0441\\u0430\\u0442\\u0435\\u043b\\u043b\\u0438\\u0442\\u043e\\u0432.\\n            z_largest_satellite = max(z2, z3)\\n\\n            neighborhood_right = (\\n                (z_largest_satellite + 2 * H_A)\\n                / (z1 + z2)\\n            )\\n\\n            if sin_limit <= neighborhood_right:\\n                continue\\n\\n\\n            #\\u0423\\u0441\\u043b\\u043e\\u0432\\u0438\\u0435 \\u0441\\u0431\\u043e\\u0440\\u043a\\u0438\\n    \\n            assembly = check_assembly(z1, z2, z3, z4)\\n\\n            if assembly is None:\\n                continue\\n\\n            Pi, C = assembly\\n\\n            \\n            #\\u0425\\u0430\\u0440\\u0430\\u043a\\u0442\\u0435\\u0440\\u0438\\u0441\\u0442\\u0438\\u043a\\u0438 \\u043d\\u0430\\u0439\\u0434\\u0435\\u043d\\u043d\\u043e\\u0433\\u043e \\u0432\\u0430\\u0440\\u0438\\u0430\\u043d\\u0442\\u0430.\\n            \\n\\n            u = Fraction(u_num, u_den)\\n\\n            error_percent = float(\\n                abs(u - I_TARGET)\\n                / I_TARGET\\n                * 100\\n            )\\n\\n            Gamma_I = z1 + 2 * z2\\n            Gamma_II = z4\\n            Gamma = max(Gamma_I, Gamma_II)\\n\\n            Sigma = z1 + K * (z2 + z3) + z4\\n\\n            #\\u041f\\u043e\\u0432\\u043e\\u0440\\u043e\\u0442 \\u0432\\u043e\\u0434\\u0438\\u043b\\u0430 \\u0432 \\u043e\\u0431\\u043e\\u0440\\u043e\\u0442\\u0430\\u0445.\\n            turns_H = Pi + Fraction(1, K)\\n\\n            #\\u041f\\u043e\\u0432\\u043e\\u0440\\u043e\\u0442 \\u0432\\u043e\\u0434\\u0438\\u043b\\u0430 \\u0432 \\u0433\\u0440\\u0430\\u0434\\u0443\\u0441\\u0430\\u0445.\\n            angle_H_degrees = float(turns_H * 360)\\n\\n            #delta z \\n            delta_Z = z4 - z3\\n\\n            #ci\\n            ci = z2/z1\\n\\n            #\\u041f\\u043b\\u043e\\u0449\\u0430\\u0434\\u044c \\u043f\\u0440\\u043e\\u0444\\u0438\\u043b\\u044c\\u043d\\u043e\\u0439 \\u0430\\u043e\\u0432\\u0435\\u0440\\u0445\\u043d\\u043e\\u0441\\u0442\\u0438\\n\\n\\n            #\\u041e\\u0431\\u044a\\u0451\\u043c \\u043a\\u0430\\u0436\\u0434\\u043e\\u0433\\u043e \\u0438\\u0437 \\u043a\\u043e\\u043b\\u0451\\u0441\\n\\n\\n            #\\u041c\\u0430\\u0441\\u0441\\u0430 \\u043a\\u0430\\u0436\\u0434\\u043e\\u0433\\u043e \\u0438\\u0437 \\u043a\\u043e\\u043b\\u0451\\u0441\\n\\n\\n            #\\u041c\\u043e\\u043c\\u0435\\u043d\\u0442 \\u0438\\u043d\\u0435\\u0440\\u0446\\u0438\\u0438 \\u043a\\u0430\\u0436\\u0434\\u043e\\u0433\\u043e \\u043a\\u043e\\u043b\\u0435\\u0441\\u0430\\n\\n\\n            #\\u041c\\u043e\\u043c\\u0435\\u043d\\u0442 \\u043d\\u0430 \\u043a\\u0430\\u0436\\u0434\\u043e\\u043c \\u043a\\u043e\\u043b\\u0435\\u0441\\u0435\\n\\n            \\n\\n            \\n\\n            variants.append({\\n                \\\"z1\\\": z1,\\n                \\\"z2\\\": z2,\\n                \\\"z3\\\": z3,\\n                \\\"z4\\\": z4,\\n\\n                \\\"u\\\": float(u),\\n                \\\"\\u043e\\u0442\\u043a\\u043b\\u043e\\u043d\\u0435\\u043d\\u0438\\u0435, %\\\": error_percent,\\n                \\\"delta z\\\": delta_Z,\\n\\n             \\n\\n               \\\"Pi\\\": Pi,\\n                \\\"C\\\": C,\\n                \\\"\\u043e\\u0431\\u043e\\u0440\\u043e\\u0442\\u044b H\\\": float(turns_H),\\n                \\\"\\u0443\\u0433\\u043e\\u043b H, \\u00b0\\\": angle_H_degrees,\\n\\n                \\\"Gamma_I\\\": Gamma_I,\\n                \\\"Gamma_II\\\": Gamma_II,\\n                \\\"Gamma\\\": Gamma,\\n                \\\"Sigma\\\": Sigma,\\n                \\\"ci\\\": ci\\n            })\\n\\n\\n\\ndf = pd.DataFrame(variants)\\n\\nif df.empty:\\n    print(\\\"\\u0412 \\u0437\\u0430\\u0434\\u0430\\u043d\\u043d\\u044b\\u0445 \\u043f\\u0440\\u0435\\u0434\\u0435\\u043b\\u0430\\u0445 \\u043f\\u043e\\u0434\\u0445\\u043e\\u0434\\u044f\\u0449\\u0438\\u0445 \\u0432\\u0430\\u0440\\u0438\\u0430\\u043d\\u0442\\u043e\\u0432 \\u043d\\u0435 \\u043d\\u0430\\u0439\\u0434\\u0435\\u043d\\u043e.\\\")\\nelse:\\n    df = df.sort_values(\\n        by=[\\n\\n            SORT_1,\\n            SORT_2,\\n            SORT_3,\\n            SORT_4\\n         \\n        ],\\n        ignore_index=True\\n    )\\n\\n    print(\\\"\\u041a\\u043e\\u043b\\u0438\\u0447\\u0435\\u0441\\u0442\\u0432\\u043e \\u043d\\u0430\\u0439\\u0434\\u0435\\u043d\\u043d\\u044b\\u0445 \\u0432\\u0430\\u0440\\u0438\\u0430\\u043d\\u0442\\u043e\\u0432:\\\", len(df))\\n\\n    # \\u041f\\u0435\\u0440\\u0432\\u044b\\u0435 30 \\u0441\\u0442\\u0440\\u043e\\u043a\\n    pd.set_option(\\\"display.max_rows\\\", None)\\n    display(df)\"}, {\"idx\": 8, \"src\": \"\"}]";
 </script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
 <script>if (window.hljs) hljs.highlightAll();</script>
 <script>
@@ -152832,44 +152833,18 @@ function readForm() {
   return p;
 }
 
-// ---------- выгрузка таблиц в Excel (SpreadsheetML, без внешних библиотек) ----------
-function escXml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+// ---------- выгрузка таблиц в Excel (SheetJS) ----------
 function tableRows(tb) {
   const rows = [];
   tb.querySelectorAll("tr").forEach((tr) => {
-    rows.push(Array.from(tr.children).map((td) => td.textContent.trim()));
+    rows.push(Array.from(tr.children).map((td) => {
+      const t = td.textContent.trim();
+      return t !== "" && isFinite(Number(t)) ? Number(t) : t;
+    }));
   });
   return rows;
 }
-function xlsXml(sheets) {
-  let s = '<?xml version="1.0"?>' +
-    '<?mso-application progid="Excel.Sheet"?>' +
-    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
-    'xmlns:o="urn:schemas-microsoft-com:office:office" ' +
-    'xmlns:x="urn:schemas-microsoft-com:office:excel" ' +
-    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
-  sheets.forEach((sh) => {
-    s += '<Worksheet ss:Name="' + escXml(sh.name.slice(0, 31)) +
-      '"><Table>';
-    sh.rows.forEach((row) => {
-      s += "<Row>";
-      row.forEach((cell) => {
-        const num = cell !== "" && isFinite(Number(cell));
-        s += num ? "<Cell><Data>" : '<Cell ss:Type="String"><Data>';
-        s += escXml(cell) + "</Data></Cell>";
-      });
-      s += "</Row>";
-    });
-    s += "</Table></Worksheet>";
-  });
-  return s + "</Workbook>";
-}
-function downloadXls(sheets, name) {
-  if (!sheets.length) return;
-  const blob = new Blob([xlsXml(sheets)], {type: "application/vnd.ms-excel"});
+function saveBlob(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -152877,6 +152852,27 @@ function downloadXls(sheets, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function downloadXls(sheets, name) {
+  if (!sheets.length || typeof XLSX === "undefined") return;
+  const wb = XLSX.utils.book_new();
+  sheets.forEach((sh) => {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh.rows),
+                                 sh.name.slice(0, 31));
+  });
+  let fname = name;
+  let blob;
+  try {
+    blob = new Blob([XLSX.write(wb, {bookType: "xls", type: "array"})],
+                    {type: "application/vnd.ms-excel"});
+  } catch (e) {
+    fname = name.replace(/\.xls$/, ".xlsx");
+    blob = new Blob(
+      [XLSX.write(wb, {bookType: "xlsx", type: "array"})],
+      {type: "application/vnd.openxmlformats-officedocument." +
+            "spreadsheetml.sheet"});
+  }
+  saveBlob(blob, fname);
 }
 function allTables() {
   return Array.from(document.querySelectorAll(".outputs table, .p3d-par table"));

@@ -378,44 +378,18 @@ function readForm() {
   return p;
 }
 
-// ---------- выгрузка таблиц в Excel (SpreadsheetML, без внешних библиотек) ----------
-function escXml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+// ---------- выгрузка таблиц в Excel (SheetJS) ----------
 function tableRows(tb) {
   const rows = [];
   tb.querySelectorAll("tr").forEach((tr) => {
-    rows.push(Array.from(tr.children).map((td) => td.textContent.trim()));
+    rows.push(Array.from(tr.children).map((td) => {
+      const t = td.textContent.trim();
+      return t !== "" && isFinite(Number(t)) ? Number(t) : t;
+    }));
   });
   return rows;
 }
-function xlsXml(sheets) {
-  let s = '<?xml version="1.0"?>' +
-    '<?mso-application progid="Excel.Sheet"?>' +
-    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
-    'xmlns:o="urn:schemas-microsoft-com:office:office" ' +
-    'xmlns:x="urn:schemas-microsoft-com:office:excel" ' +
-    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
-  sheets.forEach((sh) => {
-    s += '<Worksheet ss:Name="' + escXml(sh.name.slice(0, 31)) +
-      '"><Table>';
-    sh.rows.forEach((row) => {
-      s += "<Row>";
-      row.forEach((cell) => {
-        const num = cell !== "" && isFinite(Number(cell));
-        s += num ? "<Cell><Data>" : '<Cell ss:Type="String"><Data>';
-        s += escXml(cell) + "</Data></Cell>";
-      });
-      s += "</Row>";
-    });
-    s += "</Table></Worksheet>";
-  });
-  return s + "</Workbook>";
-}
-function downloadXls(sheets, name) {
-  if (!sheets.length) return;
-  const blob = new Blob([xlsXml(sheets)], {type: "application/vnd.ms-excel"});
+function saveBlob(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -423,6 +397,27 @@ function downloadXls(sheets, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function downloadXls(sheets, name) {
+  if (!sheets.length || typeof XLSX === "undefined") return;
+  const wb = XLSX.utils.book_new();
+  sheets.forEach((sh) => {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh.rows),
+                                 sh.name.slice(0, 31));
+  });
+  let fname = name;
+  let blob;
+  try {
+    blob = new Blob([XLSX.write(wb, {bookType: "xls", type: "array"})],
+                    {type: "application/vnd.ms-excel"});
+  } catch (e) {
+    fname = name.replace(/\.xls$/, ".xlsx");
+    blob = new Blob(
+      [XLSX.write(wb, {bookType: "xlsx", type: "array"})],
+      {type: "application/vnd.openxmlformats-officedocument." +
+            "spreadsheetml.sheet"});
+  }
+  saveBlob(blob, fname);
 }
 function allTables() {
   return Array.from(document.querySelectorAll(".outputs table, .p3d-par table"));
@@ -1223,6 +1218,7 @@ const NEEDED = {json.dumps(needed_pkgs)};
 const CELLS = {json.dumps(json.dumps(cells_prog))};
 </script>
 {three_tag}
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
 <script>if (window.hljs) hljs.highlightAll();</script>
 <script>{JS}{three_js}</script>
