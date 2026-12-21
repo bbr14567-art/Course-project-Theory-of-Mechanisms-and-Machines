@@ -370,6 +370,7 @@ function ensurePy() {
       await py.loadPackage(NEEDED);
       py.runPython(PRELUDE);
       kernel = true;
+      try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
       setStatus("Окружение готово, можно жать ▶.");
       hideLoader();
     })();
@@ -380,6 +381,12 @@ function ensurePy() {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+
+// Переход с главной (окружение уже грузилось в этой вкладке) — без экрана
+// загрузки; прямой заход на страницу — с экраном.
+let cameFromMain = false;
+try { cameFromMain = sessionStorage.getItem("tmm_env") === "1"; } catch (e) {}
+if (cameFromMain) hideLoader();
 
 ensurePy().catch((e) => { pyPromise = null; showLoaderError(e); });
 
