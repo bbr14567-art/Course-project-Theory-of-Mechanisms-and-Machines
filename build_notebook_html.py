@@ -670,24 +670,56 @@ PLANET3D_JS = """
   const scenes = [];
   let lastTs = null;
 
-  // Профиль зуба (адаптация toothedPoints из app/src/gears.js)
-  function toothedPoints(z, radius, kind, mod) {
-    const addendum = mod;
-    const dedendum = mod * 1.25;
-    const outer = kind === "external" ? radius + addendum : radius + dedendum;
-    const inner = kind === "external" ? radius - dedendum : radius - addendum;
-    const stations = [
-      [0.00, inner], [0.16, inner], [0.29, outer],
-      [0.71, outer], [0.84, inner], [1.00, inner],
-    ];
+  // Эвольвентный профиль зуба (al=20°, ha*=1, hf*=1.25)
+  function involuteGearPoints(z, mod, n) {
+    const inv = (a) => Math.tan(a) - a;
+    const r = mod * z / 2;
+    const rb = r * Math.cos(ALPHA);
+    const ra = r + mod;
+    const rf = r - 1.25 * mod;
+    const invA = inv(ALPHA);
+    const half = Math.PI / (2 * z);
+    const thAt = (rho) =>
+      half + invA - inv(Math.acos(Math.min(1, rb / rho)));
+    const pol = (rho, ang) =>
+      new THREE.Vector2(rho * Math.cos(ang), rho * Math.sin(ang));
     const pts = [];
-    for (let tooth = 0; tooth < z; tooth += 1) {
-      for (const [fr, r] of stations) {
-        const ang = ((tooth + fr) / z) * TAU;
-        pts.push(new THREE.Vector2(Math.cos(ang) * r, Math.sin(ang) * r));
+    const rStart = Math.max(rb, rf);
+    for (let j = 0; j < z; j += 1) {
+      const c = (j * TAU) / z;
+      if (rf < rb) pts.push(pol(rf, c - thAt(rb)));
+      for (let i = 0; i <= n; i += 1) {
+        const rho = rStart + ((ra - rStart) * i) / n;
+        pts.push(pol(rho, c - thAt(rho)));
+      }
+      const thTip = thAt(ra);
+      for (let i = 1; i < 3; i += 1) {
+        pts.push(pol(ra, c - thTip + (2 * thTip * i) / 3));
+      }
+      for (let i = n; i >= 0; i -= 1) {
+        const rho = rStart + ((ra - rStart) * i) / n;
+        pts.push(pol(rho, c + thAt(rho)));
+      }
+      if (rf < rb) pts.push(pol(rf, c + thAt(rb)));
+      const g0 = c + thAt(rStart);
+      const g1 = c + TAU / z - thAt(rStart);
+      for (let i = 1; i < 3; i += 1) {
+        pts.push(pol(rf, g0 + ((g1 - g0) * i) / 3));
       }
     }
     return pts;
+  }
+
+  // Контур отверстия внутреннего колеса: эвольвента, зеркальная
+  // относительно окружности делительной (зубья смотрят внутрь)
+  function internalHolePoints(z, mod) {
+    const r = mod * z / 2;
+    return involuteGearPoints(z, mod, 8).map((p) => {
+      const rho = Math.hypot(p.x, p.y);
+      const phi = Math.atan2(p.y, p.x);
+      const nr = 2 * r - rho;
+      return new THREE.Vector2(nr * Math.cos(phi), nr * Math.sin(phi));
+    });
   }
 
   // Площадь и осевой момент инерции сечения полигона
@@ -723,12 +755,12 @@ PLANET3D_JS = """
 
   function variantParams(v, mod, rho, b) {
     const r = (z) => mod * z / 2;
-    const sec = (z, kind) => {
-      const pts = toothedPoints(z, r(z), kind, mod);
+    const sec = (z) => {
+      const pts = involuteGearPoints(z, mod, 16);
       return { A: polyArea(pts), I: polyIzz(pts) };
     };
-    const s1 = sec(v.z1, "external"), s2 = sec(v.z2, "external"),
-          s3 = sec(v.z3, "external"), h4 = sec(v.z4, "internal");
+    const s1 = sec(v.z1), s2 = sec(v.z2),
+          s3 = sec(v.z3), h4 = sec(v.z4);
     const Ro = r(v.z4) + 6.2 * mod;
     const kg = (A) => rho * (b / 1000) * A * 1e-6;
     const kgm2 = (I) => rho * (b / 1000) * I * 1e-8;
@@ -823,6 +855,9 @@ PLANET3D_JS = """
     const fill = new THREE.DirectionalLight(0x9bc7e2, 0.7);
     fill.position.set(-6, 4, -5);
     scene.add(fill);
+    const under = new THREE.DirectionalLight(0xc7dfec, 1.0);
+    under.position.set(-4, -8, -4);
+    scene.add(under);
 
     const mat = (c, o) => new THREE.MeshStandardMaterial(
       Object.assign({ color: c, metalness: 0.5, roughness: 0.45 }, o || {}));
@@ -838,23 +873,23 @@ PLANET3D_JS = """
     const ringSh = new THREE.Shape();
     ringSh.absarc(0, 0, r(v.z4) + 6.2 * mod, 0, TAU, false);
     ringSh.holes.push(new THREE.Path(
-      toothedPoints(v.z4, r(v.z4), "internal", mod).slice().reverse()));
+      internalHolePoints(v.z4, mod).slice().reverse()));
     const mech = new THREE.Group();
     mech.add(new THREE.Mesh(extrudeH(ringSh, th * 1.4, mod), mRing));
 
     const sunG = new THREE.Group();
     sunG.add(new THREE.Mesh(
-      extrudeH(new THREE.Shape(toothedPoints(v.z1, r(v.z1), "external", mod)),
-               th, mod), mSun));
+      extrudeH(new THREE.Shape(involuteGearPoints(v.z1, mod, 10)), th, mod),
+      mSun));
     mech.add(sunG);
 
     const carG = new THREE.Group();
     carG.add(new THREE.Mesh(
       new THREE.CylinderGeometry(0.36 * mod, 0.36 * mod, th * 0.8, 32), mCar));
     const lg = extrudeH(new THREE.Shape(
-      toothedPoints(v.z2, r(v.z2), "external", mod)), th, mod);
+      involuteGearPoints(v.z2, mod, 10)), th, mod);
     const sg = extrudeH(new THREE.Shape(
-      toothedPoints(v.z3, r(v.z3), "external", mod)), th, mod);
+      involuteGearPoints(v.z3, mod, 10)), th, mod);
     const spins = [];
     for (let j = 0; j < v.k; j += 1) {
       const ang = (TAU * j) / v.k;
@@ -878,7 +913,8 @@ PLANET3D_JS = """
     scene.add(mech);
 
     const R = r(v.z4) + 6.2 * mod;
-    camera.position.set(R * 1.5, R * 1.4, R * 1.8);
+    // вид с обратной стороны, снизу текущей точки обзора
+    camera.position.set(-R * 1.5, -R * 1.4, -R * 1.8);
     controls.target.set(0, 0, 0);
     controls.update();
 
