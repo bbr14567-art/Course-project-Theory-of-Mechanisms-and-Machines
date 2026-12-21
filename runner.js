@@ -82,8 +82,12 @@ def run_cell(cell_json):
         outs.append({"kind": "text", "text": text})
     outs.extend(_OUTS)
     for f in [f for f in plt.get_fignums() if f not in fig_before]:
+        fig = plt.figure(f)
+        if not any(ax.has_data() for ax in fig.axes):
+            plt.close(fig)
+            continue
         b = io.BytesIO()
-        plt.figure(f).savefig(b, format="png", dpi=110, bbox_inches="tight")
+        fig.savefig(b, format="png", dpi=110, bbox_inches="tight")
         outs.append({"kind": "png", "b64": base64.b64encode(b.getvalue()).decode()})
     return json.dumps({"idx": cell["idx"], "outs": outs, "err": err})
 `;
