@@ -41,6 +41,9 @@
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
+  // Метка «с этой главной пришли» ставится сразу, чтобы на страницах
+  // расчётов не было экрана загрузки при переходе с главной.
+  try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
   (async () => {
     try {
       setStatus("Загрузка Python в браузер…");
