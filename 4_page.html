@@ -740,28 +740,5 @@ $("go").addEventListener("click", () => {
     cmd: "run", cells: CELLS, params: JSON.stringify(readForm())});
 });
 
-$("go").addEventListener("click", async () => {
-  const btn = $("go"); btn.disabled = true;
-  try {
-    await ensurePy();
-    setStatus("Пересчёт (исполняется код ноутбука)…");
-    py.globals.set("CELLS", CELLS);
-    py.globals.set("PARAMS_JSON", JSON.stringify(readForm()));
-    const out = py.runPython("run_all(CELLS, PARAMS_JSON)");
-    const results = JSON.parse(out);
-    for (const r of results) {
-      const div = document.querySelector(`[data-cell="${r.idx}"]`);
-      if (div) renderOutputs(div, r);
-      if (r.err) setStatus("Ошибка в ячейке " + r.idx + ": " + r.err);
-    }
-    if (!results.some(r => r.err)) setStatus("Готово.");
-  } catch (e) {
-    pyPromise = null;
-    setStatus("Ошибка: " + e);
-    console.error(e);
-  } finally {
-    btn.disabled = false;
-  }
-});
 </script>
 </div></body></html>
