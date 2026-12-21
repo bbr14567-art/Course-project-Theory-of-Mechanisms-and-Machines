@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1218">
+  <meta name="description" content="Интерактивная трёхмерная анимация двухрядного планетарного механизма со смешанным зацеплением: z₁=18, z₂=48, z₃=24, z₄=90, u=11.">
+  <title>Планетарный механизм — интерактивная 3D-анимация</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1218;
+      --panel: rgba(14, 24, 32, .88);
+      --panel-strong: rgba(16, 27, 36, .96);
+      --line: rgba(158, 188, 202, .18);
+      --text: #e3edf2;
+      --muted: #8ea4b0;
+      --accent: #e6a263;
+      --teal: #83c9bb;
+      --gold: #d6b36b;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--bg); }
+    body { color: var(--text); font-family: Inter, "Segoe UI", Arial, sans-serif; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #viewport { position: fixed; inset: 0; }
+    #viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .interface { position: fixed; inset: 0; pointer-events: none; }
+    .interface button, .interface input, .interface label { pointer-events: auto; }
+
+    .topbar {
+      position: absolute; top: 24px; left: 28px; right: 28px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
+    }
+    .eyebrow { margin: 0 0 7px; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 0; max-width: 600px; font-size: clamp(22px, 2.2vw, 34px); line-height: 1.08; font-weight: 560; letter-spacing: -.035em; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .status {
+      display: flex; align-items: center; gap: 9px; padding: 9px 13px;
+      border: 1px solid var(--line); border-radius: 999px; background: rgba(12, 22, 29, .66);
+      color: #b8cbd4; font-size: 11px; white-space: nowrap; backdrop-filter: blur(12px);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 12px rgba(131, 201, 187, .6); }
+    .is-paused .status-dot { background: var(--accent); box-shadow: none; }
+
+    .spec-card {
+      position: absolute; top: 150px; left: 28px; width: 222px;
+      padding: 16px 17px; border: 1px solid var(--line); border-radius: 14px;
+      background: linear-gradient(145deg, rgba(17, 29, 38, .9), rgba(12, 22, 29, .76));
+      box-shadow: 0 16px 50px rgba(0, 0, 0, .15); backdrop-filter: blur(14px);
+    }
+    .ratio-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .ratio { color: #f0bd88; font-size: 31px; line-height: 1; font-weight: 600; letter-spacing: -.04em; }
+    .ratio-caption { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .11em; }
+    .formula { margin: 13px 0 14px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: #c4d4dc; font: 12px/1.5 "SFMono-Regular", Consolas, monospace; }
+    .teeth { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .tooth { text-align: center; }
+    .tooth b { display: block; font-size: 16px; font-weight: 550; }
+    .tooth span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .tooth:nth-child(1) b { color: var(--accent); }
+    .tooth:nth-child(2), .tooth:nth-child(3) b { color: var(--teal); }
+
+    .kinematics {
+      position: absolute; top: 150px; right: 28px; width: 206px;
+      padding: 15px 16px; border: 1px solid var(--line); border-radius: 14px;
+      background: rgba(13, 23, 31, .76); backdrop-filter: blur(14px);
+    }
+    .panel-title { margin: 0 0 12px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+    .readout { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 8px 0; font-size: 12px; }
+    .readout span { color: #9eb2bd; }
+    .readout strong { font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; }
+    .readout small { color: var(--muted); font-size: 9px; font-weight: 400; }
+    .legend { display: grid; gap: 7px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .legend-item { display: flex; align-items: center; gap: 8px; color: #a9bbc4; font-size: 10px; }
+    .swatch { width: 7px; height: 7px; border-radius: 2px; }
+
+    .control-deck {
+      position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+      width: min(850px, calc(100vw - 56px)); padding: 13px 16px 12px;
+      border: 1px solid rgba(158, 188, 202, .22); border-radius: 16px;
+      background: var(--panel-strong); box-shadow: 0 20px 60px rgba(0, 0, 0, .36);
+      backdrop-filter: blur(18px); pointer-events: auto;
+    }
+    .transport { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 10px; }
+    .icon-button, .segment-button {
+      border: 1px solid var(--line); background: rgba(255, 255, 255, .025); cursor: pointer;
+      transition: background .16s ease, border-color .16s ease;
+    }
+    .icon-button:hover, .segment-button:hover { background: rgba(255, 255, 255, .07); border-color: rgba(158, 188, 202, .34); }
+    .icon-button { height: 35px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+    #play { min-width: 91px; padding: 0 13px; background: #d89558; border-color: #d89558; color: #152028; font-size: 11px; font-weight: 700; }
+    #play:hover { background: #e7a86f; border-color: #e7a86f; }
+    #play svg { width: 14px; height: 14px; fill: currentColor; }
+    #reset { width: 35px; padding: 0; }
+    #reset svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .timeline-wrap { display: flex; align-items: center; min-width: 80px; padding: 0 5px; }
+    input[type="range"] { width: 100%; height: 4px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    #time { min-width: 85px; color: #b9c9d1; font: 10px/1.2 "SFMono-Regular", Consolas, monospace; text-align: right; font-variant-numeric: tabular-nums; }
+    .deck-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .option-group { display: flex; align-items: center; gap: 8px; }
+    .option-label { color: var(--muted); font-size: 10px; margin-right: 2px; }
+    .segments { display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: rgba(0, 0, 0, .18); }
+    .segment-button { min-width: 33px; height: 25px; padding: 0 8px; border-color: transparent; border-radius: 6px; color: #91a7b2; font-size: 10px; }
+    .segment-button.active { color: #f0d3b4; background: rgba(216, 149, 88, .16); border-color: rgba(216, 149, 88, .25); }
+    .view-button { min-width: 64px; }
+    .switch { display: inline-flex; align-items: center; gap: 7px; color: #a6bac4; font-size: 10px; cursor: pointer; user-select: none; }
+    .switch input { width: 13px; height: 13px; margin: 0; accent-color: var(--teal); cursor: pointer; }
+    .footnote { position: absolute; left: 28px; bottom: 26px; max-width: 220px; color: #6f8793; font-size: 9px; line-height: 1.5; }
+    .orbit-hint { position: absolute; right: 28px; bottom: 27px; color: #6f8793; font-size: 9px; text-align: right; line-height: 1.5; }
+
+    #loading {
+      position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+      background: #0b1218; color: #b8c9d2; font-size: 12px; letter-spacing: .04em;
+      transition: opacity .25s ease, visibility .25s ease;
+    }
+    #loading.is-hidden { opacity: 0; visibility: hidden; }
+    .loader-inner { display: flex; align-items: center; gap: 12px; }
+    .loader-mark { width: 22px; height: 22px; border: 2px solid #29404c; border-top-color: var(--accent); border-radius: 50%; }
+
+    @media (max-width: 1050px) {
+      .spec-card { width: 196px; }
+      .kinematics { width: 184px; }
+      .footnote, .orbit-hint { display: none; }
+      .control-deck { bottom: 16px; }
+    }
+    @media (max-width: 760px) {
+      .topbar { top: 16px; left: 17px; right: 17px; }
+      .subtitle { font-size: 11px; }
+      .status { padding: 7px 9px; font-size: 9px; }
+      .spec-card { top: 111px; left: 17px; width: 174px; padding: 12px; }
+      .formula { display: none; }
+      .ratio { font-size: 25px; }
+      .teeth { margin-top: 12px; }
+      .kinematics { display: none; }
+      .control-deck { width: calc(100vw - 28px); padding: 11px 12px; }
+      .deck-options { justify-content: center; }
+      .option-label { display: none; }
+      .view-button { min-width: 52px; }
+    }
+    @media (max-width: 560px), (max-height: 480px) {
+      .topbar { top: 11px; left: 13px; right: 13px; }
+      .eyebrow { margin-bottom: 4px; font-size: 8px; }
+      h1 { font-size: 19px; }
+      .subtitle { display: none; }
+      .status { font-size: 8px; }
+      .spec-card { top: 66px; left: 13px; width: auto; padding: 8px 10px; border-radius: 10px; }
+      .ratio { font-size: 21px; }
+      .ratio-caption { font-size: 8px; }
+      .teeth { display: none; }
+      .control-deck { bottom: 9px; width: calc(100vw - 20px); padding: 8px 9px; border-radius: 12px; }
+      .transport { grid-template-columns: auto auto 1fr; gap: 6px; }
+      #play { min-width: 67px; height: 30px; padding: 0 9px; }
+      #reset { width: 30px; height: 30px; }
+      #time { display: none; }
+      .deck-options { gap: 6px; margin-top: 7px; padding-top: 7px; }
+      .segments { gap: 1px; padding: 2px; }
+      .segment-button { height: 22px; min-width: 27px; padding: 0 5px; font-size: 9px; }
+      .view-button { min-width: 42px; }
+      .switch { font-size: 9px; gap: 4px; }
+      .option-group { gap: 4px; }
+    }
+    @media (max-width: 430px) {
+      .speed-group { display: none; }
+      .status { max-width: 128px; overflow: hidden; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="viewport" aria-label="Трёхмерная сцена планетарного механизма"></main>
+
+  <div class="interface">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Инженерная механика · интерактивная модель</p>
+        <h1>Планетарный механизм</h1>
+        <p class="subtitle">Двухрядная передача со смешанным зацеплением</p>
+      </div>
+      <div class="status"><span class="status-dot"></span><span id="motion-state">Механизм в движении</span></div>
+    </header>
+
+    <section class="spec-card" aria-label="Параметры передачи">
+      <div class="ratio-row"><span class="ratio">u = 11</span><span class="ratio-caption">точно</span></div>
+      <div class="formula">u = 1 + z₂z₄ / (z₁z₃)<br>n<sub>H</sub> = n₁ / 11</div>
+      <div class="teeth" aria-label="Числа зубьев">
+        <div class="tooth"><b>18</b><span>z₁</span></div>
+        <div class="tooth"><b>48</b><span>z₂</span></div>
+        <div class="tooth"><b>24</b><span>z₃</span></div>
+        <div class="tooth"><b>90</b><span>z₄</span></div>
+      </div>
+    </section>
+
+    <aside class="kinematics" aria-label="Кинематические показатели">
+      <p class="panel-title">При n₁ = 3200 об/мин</p>
+      <div class="readout"><span>Водило H</span><strong>290,9 <small>об/мин</small></strong></div>
+      <div class="readout"><span>Сателлит</span><strong>−800 <small>об/мин</small></strong></div>
+      <div class="readout"><span>Кольцо z₄</span><strong>0 <small>об/мин</small></strong></div>
+      <div class="legend">
+        <div class="legend-item"><span class="swatch" style="background:#d98945"></span>Входное колесо</div>
+        <div class="legend-item"><span class="swatch" style="background:#68aea4"></span>3 сдвоенных сателлита</div>
+        <div class="legend-item"><span class="swatch" style="background:#d2ad62"></span>Выходное водило</div>
+        <div class="legend-item"><span class="swatch" style="background:#78909b"></span>Неподвижное кольцо</div>
+      </div>
+    </aside>
+
+    <section class="control-deck" aria-label="Управление анимацией">
+      <div class="transport">
+        <button class="icon-button" id="play" type="button" aria-label="Приостановить анимацию">
+          <svg id="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+          <span id="play-text">Пауза</span>
+        </button>
+        <button class="icon-button" id="reset" type="button" aria-label="Вернуть механизм в исходное положение" title="Сброс · R">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M5.5 9a7.5 7.5 0 1 1-.2 5.5"/></svg>
+        </button>
+        <div class="timeline-wrap">
+          <input id="timeline" type="range" min="0" max="44" step="0.01" value="0" aria-label="Положение в 44-секундном цикле">
+        </div>
+        <output id="time" for="timeline">0,00 / 44 с</output>
+      </div>
+      <div class="deck-options">
+        <div class="option-group speed-group">
+          <span class="option-label">Скорость</span>
+          <div class="segments" role="group" aria-label="Скорость воспроизведения">
+            <button class="segment-button" type="button" data-speed="0.25" aria-pressed="false">¼×</button>
+            <button class="segment-button" type="button" data-speed="0.5" aria-pressed="false">½×</button>
+            <button class="segment-button active" type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button class="segment-button" type="button" data-speed="2" aria-pressed="false">2×</button>
+          </div>
+        </div>
+        <div class="option-group">
+          <span class="option-label">Ракурс</span>
+          <div class="segments" role="group" aria-label="Ракурс камеры">
+            <button class="segment-button view-button active" type="button" data-view="iso" aria-pressed="true">Общий</button>
+            <button class="segment-button view-button" type="button" data-view="top" aria-pressed="false">Сверху</button>
+            <button class="segment-button view-button" type="button" data-view="side" aria-pressed="false">Сбоку</button>
+          </div>
+        </div>
+        <div class="option-group">
+          <label class="switch"><input id="show-ring" type="checkbox" checked>Кольцо</label>
+          <label class="switch"><input id="show-labels" type="checkbox">Подписи</label>
+        </div>
+      </div>
+    </section>
+
+    <p class="footnote">Профиль зубьев схематичен.<br>Числа зубьев и относительные скорости — расчётные.<br>Один замкнутый цикл — 44 с.</p>
+    <p class="orbit-hint">Вращение — перетаскивание<br>Масштаб — колесо · Пауза — пробел<br>Ракурсы — клавиши 1, 2, 3</p>
+  </div>
+
+  <div id="loading" role="status"><div class="loader-inner"><span class="loader-mark"></span><span>Собираем планетарную передачу…</span></div></div>
+  <noscript>Для просмотра интерактивной 3D-модели необходимо включить JavaScript.</noscript>
+  <script>
+    window.addEventListener('error', function () {
+      if (window.__SCENE_READY__) return;
+      const loading = document.getElementById('loading');
+      loading.innerHTML = '<div class="loader-inner"><span>Не удалось запустить WebGL. Обновите браузер или включите аппаратное ускорение.</span></div>';
+    });
+  </script>
+  <script type="module" src="./src/scene.js"></script>
+</body>
+</html>

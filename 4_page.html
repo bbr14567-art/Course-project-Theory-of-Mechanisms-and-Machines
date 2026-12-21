@@ -31,6 +31,13 @@
   .outputs img { max-width: 100%; height: auto; }
   .rowsctl { display: flex; align-items: center; gap: 6px; font-size: 12px;
       color: #666; }
+  .p3d-slots { display: flex; gap: 12px; flex-wrap: wrap; }
+  .p3d-slot { flex: 1 1 30%; min-width: 260px; }
+  .p3d-cv canvas { width: 100% !important; height: 260px !important;
+      display: block; border-radius: 8px; }
+  .p3d-par { font-size: 11px; margin-top: 6px; overflow-x: auto; }
+  .p3d-par table { margin: 0 0 6px; }
+  .p3d-par .ph { color: #999; padding: 12px; text-align: center; }
   .tblwrap { overflow: auto; max-height: 70vh; }
   .tblwrap thead th { position: sticky; top: 0; background: #f3f4f6; z-index: 1; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
@@ -69,9 +76,8 @@
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   
-  
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
-  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 12:04 UTC</span>
+  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 13:44 UTC</span>
 </div>
 <details class="cell"><summary>ячейка [0]</summary><div class="codebox"><div class="gutter">0
 1
@@ -741,10 +747,12 @@ worker.onmessage = (ev) => {
     // форму ввода данных не перезаписываем результатами ячейки
     if (div && !div.hasAttribute("data-form")) renderOutputs(div, res);
     if (window.addRadios) window.addRadios();
+    if (window.addChecks3d) window.addChecks3d();
     if (res.err) setStatus(`Ошибка в ячейке ${res.idx}: ${res.err}`);
   } else if (m.t === "done") {
     setStatus("Готово.");
     if (window.addRadios) window.addRadios();
+    if (window.addChecks3d) window.addChecks3d();
   } else if (m.t === "error") {
     setStatus("Ошибка: " + m.text);
     if (!started) showLoaderError(m.text);
