@@ -1228,7 +1228,7 @@ function mdToHtml(text) {
 function renderOutputs(div, res) {
   let h = "";
   for (const o of res.outs) {
-    if (o.kind === "png") h += `<img loading="lazy" alt="" src="data:image/png;base64,${o.b64}">`;
+    if (o.kind === "png") h += `<img alt="" src="data:image/png;base64,${o.b64}">`;
     else if (o.kind === "html") h += `<div class="tblwrap">${o.text}</div>`;
     else if (o.kind === "md") h += `<div class="md">${mdToHtml(o.text)}</div>`;
     else h += `<pre class="out">${o.text.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre>`;
