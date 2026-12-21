@@ -56,7 +56,7 @@
       const py = await loadPyodide({
         indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/"});
       setStatus("Загрузка пакетов…");
-      await py.loadPackage(["numpy", "pandas", "matplotlib", "sympy"]);
+      await py.loadPackage(["numpy", "pandas", "matplotlib", "sympy", "scipy"]);
       try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
       setStatus("Окружение готово.");
       hideLoader();

@@ -1429,7 +1429,7 @@ function ensurePy() {
       py.runPython(PRELUDE);
       kernel = true;
       try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
-      setStatus("Окружение готово, можно жать ▶.");
+      setStatus("Исполнение ячеек");
       hideLoader();
     })();
   }

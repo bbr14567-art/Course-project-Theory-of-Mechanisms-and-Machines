@@ -371,7 +371,7 @@ function ensurePy() {
       py.runPython(PRELUDE);
       kernel = true;
       try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
-      setStatus("Окружение готово, можно жать ▶.");
+      setStatus("Исполнение ячеек");
       hideLoader();
     })();
   }
@@ -517,8 +517,10 @@ def main():
                 print("exec failed (рендерю с сохранёнными выводами):", src, type(e).__name__)
         all_src = "\n".join("".join(c["source"]) for c in nb["cells"])
         needed = ["numpy", "pandas", "matplotlib"]
-        if "import sympy" in all_src:
+        if re.search(r"\b(import|from)\s+sympy", all_src):
             needed.append("sympy")
+        if re.search(r"\b(import|from)\s+scipy", all_src):
+            needed.append("scipy")
         html = render_nb(nb, src[:-len(".ipynb")], needed)
         out_html = os.path.join(BASE, out)
         with open(out_html, "w", encoding="utf-8") as f:
