@@ -44,7 +44,7 @@
   // Метка «с этой главной пришли» ставится сразу, чтобы на страницах
   // расчётов не было экрана загрузки при переходе с главной.
   try { sessionStorage.setItem("tmm_env", "1"); } catch (e) {}
-  const worker = new Worker("runner.js");
+  const worker = new Worker("runner.js?v=2");
   worker.onmessage = (ev) => {
     const m = ev.data;
     if (m.t === "status") setStatus(m.text);

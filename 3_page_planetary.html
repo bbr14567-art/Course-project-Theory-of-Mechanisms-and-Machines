@@ -1259,7 +1259,7 @@ let cameFromMain = false;
 try { cameFromMain = sessionStorage.getItem("tmm_env") === "1"; } catch (e) {}
 if (cameFromMain) hideLoader();
 
-const worker = new Worker("runner.js");
+const worker = new Worker("runner.js?v=2");
 let started = false;
 
 worker.onmessage = (ev) => {
