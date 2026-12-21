@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timezone
 
 import markdown
 import nbformat
@@ -446,11 +447,13 @@ def render_nb(nb, title, needed_pkgs):
   <div id="loadStatus">Загрузка окружения…</div></div>
 </div>
 """)
+    build_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     parts.append(f"""
 <h1>{html_mod.escape(title)}</h1>
 <div class="topbar">
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
+  <span style="margin-left:auto;font-size:11px;color:#999">build {build_ts}</span>
 </div>
 """)
     for i, cell in enumerate(nb["cells"]):
