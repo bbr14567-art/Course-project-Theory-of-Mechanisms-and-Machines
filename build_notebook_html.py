@@ -270,7 +270,8 @@ CSS = """
   pre.code { margin: 0; overflow-x: auto; flex: 1; background: transparent; }
   .outputs { margin-top: 8px; }
   .outputs img { max-width: 100%; height: auto; }
-  .tblwrap { overflow-x: auto; }
+  .tblwrap { overflow: auto; max-height: 70vh; }
+  .tblwrap thead th { position: sticky; top: 0; background: #f3f4f6; z-index: 1; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
       font-size: 12.5px; overflow-x: auto; }
   pre.out.err { color: #b3261e; }

@@ -29,7 +29,8 @@
   pre.code { margin: 0; overflow-x: auto; flex: 1; background: transparent; }
   .outputs { margin-top: 8px; }
   .outputs img { max-width: 100%; height: auto; }
-  .tblwrap { overflow-x: auto; }
+  .tblwrap { overflow: auto; max-height: 70vh; }
+  .tblwrap thead th { position: sticky; top: 0; background: #f3f4f6; z-index: 1; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
       font-size: 12.5px; overflow-x: auto; }
   pre.out.err { color: #b3261e; }
@@ -67,7 +68,7 @@
   <button id="go" class="run" title="Пересчитать: код ноутбука исполняется в браузере (Pyodide)">▶</button>
   
   <span id="status">Кнопка ▶ исполнит код ячеек в браузере (Pyodide/WebAssembly).</span>
-  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 10:31 UTC</span>
+  <span style="margin-left:auto;font-size:11px;color:#999">build 2026-12-21 10:37 UTC</span>
 </div>
 <details class="cell"><summary>ячейка [0]</summary><div class="codebox"><div class="gutter">0
 1
