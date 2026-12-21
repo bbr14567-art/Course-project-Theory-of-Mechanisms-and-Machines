@@ -900,6 +900,9 @@ PLANET3D_JS = """
     h += '<tr><td>сателлит z' + P.v.z2 + '+z' + P.v.z3 + ' (звено)</td><td>—</td>' +
       '<td colspan="2"></td><td>' + P.linkPlanet.m.toFixed(4) + '</td><td>—</td><td>' +
       P.linkPlanet.I.toFixed(5) + '</td></tr></tbody></table>';
+    const mp = P.v.z1 ** 2 + 3 * P.v.z2 ** 2 + 3 * P.v.z3 ** 2 + P.v.z4 ** 2;
+    h += '<table><thead><tr><th>показатель массы</th><th>значение</th></tr></thead>' +
+      '<tbody><tr><td>z1² + 3·z2² + 3·z3² + z4²</td><td>' + mp + '</td></tr></tbody></table>';
     h += '<table><thead><tr><th>зацепление</th><th>тип</th><th>i</th>' +
       '<th>a, мм</th><th>εα</th></tr></thead><tbody>';
     h += '<tr><td>солнце z' + P.v.z1 + ' — сателлит z' + P.v.z2 + '</td><td>внешнее</td>' +
