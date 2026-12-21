@@ -279,6 +279,10 @@ CSS = """
   .p3d-par { font-size: 11px; margin-top: 6px; overflow-x: auto; }
   .p3d-par table { margin: 0 0 6px; }
   .p3d-par .ph { color: #999; padding: 12px; text-align: center; }
+  .xlsbtn { margin: 4px 6px 4px 0; padding: 4px 10px; border: 1px solid #c2c2c2;
+      border-radius: 6px; background: #fff; cursor: pointer; font-size: 12px;
+      color: #333; }
+  .xlsbtn:hover { border-color: #257de0; color: #257de0; }
   .tblwrap { overflow: auto; max-height: 70vh; }
   .tblwrap thead th { position: sticky; top: 0; background: #f3f4f6; z-index: 1; }
   pre.out { background: #f6f8fa; border-radius: 6px; padding: 8px 10px;
@@ -374,6 +378,87 @@ function readForm() {
   return p;
 }
 
+// ---------- выгрузка таблиц в Excel (SpreadsheetML, без внешних библиотек) ----------
+function escXml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function tableRows(tb) {
+  const rows = [];
+  tb.querySelectorAll("tr").forEach((tr) => {
+    rows.push(Array.from(tr.children).map((td) => td.textContent.trim()));
+  });
+  return rows;
+}
+function xlsXml(sheets) {
+  let s = '<?xml version="1.0"?>' +
+    '<?mso-application progid="Excel.Sheet"?>' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
+    'xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+    'xmlns:x="urn:schemas-microsoft-com:office:excel" ' +
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
+  sheets.forEach((sh) => {
+    s += '<Worksheet ss:Name="' + escXml(sh.name.slice(0, 31)) +
+      '"><Table>';
+    sh.rows.forEach((row) => {
+      s += "<Row>";
+      row.forEach((cell) => {
+        const num = cell !== "" && isFinite(Number(cell));
+        s += num ? "<Cell><Data>" : '<Cell ss:Type="String"><Data>';
+        s += escXml(cell) + "</Data></Cell>";
+      });
+      s += "</Row>";
+    });
+    s += "</Table></Worksheet>";
+  });
+  return s + "</Workbook>";
+}
+function downloadXls(sheets, name) {
+  if (!sheets.length) return;
+  const blob = new Blob([xlsXml(sheets)], {type: "application/vnd.ms-excel"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function allTables() {
+  return Array.from(document.querySelectorAll(".outputs table, .p3d-par table"));
+}
+function addXlsButtons() {
+  allTables().forEach((tb, i) => {
+    if (!tb.dataset.xls) {
+      tb.dataset.xls = "1";
+      const btn = document.createElement("button");
+      btn.className = "xlsbtn";
+      btn.textContent = "Скачать эту таблицу (.xls)";
+      btn.addEventListener("click", () =>
+        downloadXls([{name: "Таблица " + (i + 1), rows: tableRows(tb)}],
+                     "tablitsa_" + (i + 1) + ".xls"));
+      tb.parentNode.insertBefore(btn, tb.nextSibling);
+    }
+  });
+  if (!document.getElementById("xlsall") && allTables().length) {
+    const wrap = document.createElement("div");
+    wrap.id = "xlsall";
+    wrap.style.margin = "6px 0";
+    const b = document.createElement("button");
+    b.className = "xlsbtn";
+    b.textContent = "Скачать все таблицы (.xls)";
+    b.addEventListener("click", () =>
+      downloadXls(allTables().map((tb, i) =>
+        ({name: "Таблица " + (i + 1), rows: tableRows(tb)})),
+        "raschety_vse_tablitsy.xls"));
+    wrap.appendChild(b);
+    const holder = allTables()[0].closest(".outputs") ||
+      allTables()[0].closest(".p3d-slot") || document.body;
+    holder.parentNode.insertBefore(wrap, holder);
+  }
+}
+window.addXlsButtons = addXlsButtons;
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
@@ -403,11 +488,13 @@ worker.onmessage = (ev) => {
     if (div && !div.hasAttribute("data-form")) renderOutputs(div, res);
     if (window.addRadios) window.addRadios();
     if (window.addChecks3d) window.addChecks3d();
+    addXlsButtons();
     if (res.err) setStatus(`Ошибка в ячейке ${res.idx}: ${res.err}`);
   } else if (m.t === "done") {
     setStatus("Готово.");
     if (window.addRadios) window.addRadios();
     if (window.addChecks3d) window.addChecks3d();
+    addXlsButtons();
   } else if (m.t === "error") {
     setStatus("Ошибка: " + m.text);
     if (!started) showLoaderError(m.text);
@@ -421,6 +508,7 @@ worker.onerror = (e) => {
 const rowsEl = document.getElementById("rowsN");
 if (rowsEl) rowsEl.addEventListener("input", applyRows);
 applyRows();
+addXlsButtons();
 
 worker.postMessage({ cmd: "init", needed: NEEDED });
 
@@ -977,6 +1065,7 @@ PLANET3D_JS = """
       slot._obj = buildScene(slot, v, mod, rho, b);
       slot.querySelector(".p3d-par").innerHTML =
         paramsHtml(variantParams(v, mod, rho, b));
+      if (window.addXlsButtons) window.addXlsButtons();
     });
   }
 
